@@ -129,6 +129,8 @@ const planPrice = (t) => market().plans[t.priceKey];
 const bookPrice = (b) => market().books[b.priceClass];
 const bundlePrice = () => market().bundle;
 
+const curLabel = () => { const code = currency(); const k = 'cur.' + code; const v = t(k); return v === k ? currencies[code].name : v; };
+
 function countryLabel() {
     const c = countryByCode(state.country);
     if (!c) return market().name;
@@ -137,7 +139,7 @@ function countryLabel() {
 
 function countryBar() {
     return `<div class="countrybar">
-      <a class="countrychip" href="#/country"><span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].name)}</span></a>
+      <a class="countrychip" href="#/country"><span>${esc(countryLabel())}</span><span class="chip-cur">${esc(curLabel())}</span></a>
       <p class="countrybar-note">${esc(t('country.note'))}</p>
     </div>`;
 }
@@ -150,23 +152,23 @@ function countryListHtml() {
         || c.c.toLowerCase() === q.toLowerCase());
     const shown = list.slice(0, 60);
     return shown.map((c) => `<li><button type="button" class="countryrow${c.c === state.country ? ' on' : ''}" data-country="${c.c}"><span class="cname">${esc(c.ar)}</span><span class="cen">${esc(c.en)}</span></button></li>`).join('')
-        + (list.length > shown.length ? `<li class="countrymore">${list.length} بلد — اكتب حرفين تانيين لتضييق النتيجة</li>` : '')
-        + (list.length === 0 ? '<li class="countrymore">مفيش بلد بالاسم ده. جرّب الاسم بالإنجليزي.</li>' : '');
+        + (list.length > shown.length ? `<li class="countrymore">${esc(t('country.more', { n: list.length }))}</li>` : '')
+        + (list.length === 0 ? `<li class="countrymore">${esc(t('country.none'))}</li>` : '');
 }
 
 function countryPage() {
     return `
   <section class="head">
-    <h1>بلدك وعملتك</h1>
-    <p class="fact">${esc(countryLabel())} · ${esc(currencies[currency()].name)}</p>
-    <p class="intro">اختار بلدك، والسعر بيتغيّر لعملة بلدك على طول. كل سوق ليه سعره المناسب له: مصر أرخص، والخليج أعلى، وباقي العالم بالدولار.</p>
+    <h1>${esc(t('country.title'))}</h1>
+    <p class="fact">${esc(countryLabel())} · ${esc(curLabel())}</p>
+    <p class="intro">${esc(t('country.intro'))}</p>
   </section>
   <div class="searchrow">
-    <input type="search" id="countrySearch" placeholder="ابحث باسم البلد..." value="${esc(state.q)}" autocomplete="off" dir="auto">
+    <input type="search" id="countrySearch" placeholder="${esc(t('country.searchPh'))}" value="${esc(state.q)}" autocomplete="off" dir="auto">
   </div>
   <ul class="countrylist">${countryListHtml()}</ul>
-  <p class="note">العملة بتتغيّر مع البلد، والسعر اللي بتشوفه هو سعر سوقك النهائي من غير أي تحويل.</p>
-  <a class="back" href="#/">رجوع</a>`;
+  <p class="note">${esc(t('country.listNote'))}</p>
+  <a class="back" href="#/">${esc(t('common.back'))}</a>`;
 }
 
 // ---------- الاشتراك والتفعيل ----------
@@ -843,7 +845,7 @@ function payPage(kind, id) {
   </section>
   <div class="checkout">
     <div class="sumline"><span>${esc(t('pay.toSend'))}</span><b>${priceLine(item.amount)}</b></div>
-    <div class="sumline"><span>${esc(t('pay.currency'))}</span><b>${esc(currencies[currency()].name)}</b></div>
+    <div class="sumline"><span>${esc(t('pay.currency'))}</span><b>${esc(curLabel())}</b></div>
   </div>
   <section class="block">
     <h2>${esc(t('pay.transferTo'))}</h2>
@@ -1641,24 +1643,24 @@ function certRequestBody(field, levelId, name) {
 function verifyPage(code) {
     return `
   <section class="head">
-    <h1>التحقق من شهادة</h1>
-    <p class="intro">اكتب كود الشهادة اللي في آخر الشهادة (بيبدأ بـ GU-CERT). التحقق بيقرا سجل الشهادات الرسمي، ومش بيعتمد على أي حاجة مكتوبة في الشهادة نفسها.</p>
+    <h1>${esc(t('track.verifyCert'))}</h1>
+    <p class="intro">${esc(t('verify.intro'))}</p>
   </section>
   <section class="block">
     <form id="verifyForm" class="verifyform">
-      <label class="field"><span>كود الشهادة</span><input id="verifyCode" type="text" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="GU-CERT-XXXX-XXXX-XXXX" value="${esc(code || '')}"></label>
-      <div class="actions"><button class="btn primary" type="submit">تحقق</button></div>
+      <label class="field"><span>${esc(t('verify.codeLabel'))}</span><input id="verifyCode" type="text" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="GU-CERT-XXXX-XXXX-XXXX" value="${esc(code || '')}"></label>
+      <div class="actions"><button class="btn primary" type="submit">${esc(t('verify.submit'))}</button></div>
     </form>
     <div id="verifyOut" class="verifyout" data-code="${esc(code || '')}"></div>
   </section>
-  <a class="back" href="#/">الرئيسية</a>`;
+  <a class="back" href="#/">${esc(t('common.home'))}</a>`;
 }
 
 function certPage(code) {
     return `
   <section class="head">
-    <h1>شهادة Golden Union</h1>
-    <p class="fact">بتظهر من سجل الشهادات الرسمي</p>
+    <h1>${esc(t('cert.title'))}</h1>
+    <p class="fact">${esc(t('cert.fact'))}</p>
   </section>
   <div id="certOut" data-code="${esc(code || '')}"></div>
   <a class="back" href="#/verify/${esc(code || '')}">تحقق من الكود</a>`;
@@ -1784,8 +1786,8 @@ function submitExam(form) {
 }
 
 function notFound() {
-    return `<section class="head"><h1>الصفحة مش موجودة</h1><p class="intro">الرابط ده مش موجود في التطبيق.</p></section>
-  <a class="back" href="#/">ارجع للكتالوج</a>`;
+    return `<section class="head"><h1>${esc(t('nf.title'))}</h1><p class="intro">${esc(t('nf.body'))}</p></section>
+  <a class="back" href="#/">${esc(t('nf.back'))}</a>`;
 }
 
 // ---------- التفاعل ----------
