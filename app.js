@@ -64,7 +64,7 @@ const QUESTION_WORD = {
 const fmtDur = (sec) => {
     const h = Math.floor(sec / 3600);
     const m = Math.round((sec % 3600) / 60);
-    return h ? `${h} ساعة و${m} دقيقة` : `${m} دقيقة`;
+    return h ? t('dur.hm', { h, m }) : t('dur.m', { m });
 };
 const secOf = (t) => {
     const p = String(t).split(':').map(Number);
@@ -292,6 +292,22 @@ function toggleDone(courseId, index) {
 }
 
 // ---------- أدوات عرض ----------
+// تاريخ بلغة الواجهة الحالية.
+function localeOf() {
+    const code = lang();
+    if (code === 'en') return 'en-GB';
+    if (code === 'fr') return 'fr-FR';
+    if (code === 'it') return 'it-IT';
+    return 'ar-EG';
+}
+
+// سبب قفل الاشتراك، من مفاتيح الترجمة.
+function lockReason(reason) {
+    const key = `lock.${String(reason || 'invalid')}`;
+    const txt = t(key);
+    return txt === key ? t('lock.invalid') : txt;
+}
+
 // العدّ بيتفوض لـ plural اللي بيعرف قواعد كل لغة، والأشكال نفسها لكل لغة.
 function count(n, forms) {
     return plural(n, forms);
@@ -331,19 +347,19 @@ function planBanner(kind) {
     const p = planState();
     const rev = revokeInfo();
     if (!p && rev) {
-        return `<div class="banner bad"><span>اشتراكك اتقفل: ${esc(LOCK_AR[rev.reason] || 'الكود ملغي')}. لو ده مش صح، كلّمنا على واتساب.</span><a class="inline" href="#/unlock">جرّب الكود تاني</a></div>`;
+        return `<div class="banner bad"><span>${esc(t('plan.revoked', { reason: lockReason(rev.reason) }))}</span><a class="inline" href="#/unlock">${esc(t('plan.retryCode'))}</a></div>`;
     }
     if (kind === 'track' && !p) {
-        return `<div class="banner"><span>المسار الكامل بيفتح بالاشتراك. المستويات والوحدات والامتحانات بتشوفهم من غير اشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
+        return `<div class="banner"><span>${esc(t('plan.trackLocked'))}</span><a class="inline" href="#/subscribe">${esc(t('plan.seePlans'))}</a></div>`;
     }
     const pending = store.get('gu.orders', []).filter((o) => o.status === 'pending');
     if (!p && pending.length) {
-        return `<div class="banner"><span>عندك طلب قيد المراجعة (${esc(pending[pending.length - 1].id)}). الاشتراك بيفتح بعد تأكيد التحويل.</span><a class="inline" href="#/orders">تفاصيل الطلب</a></div>`;
+        return `<div class="banner"><span>${esc(t('plan.pending', { id: pending[pending.length - 1].id }))}</span><a class="inline" href="#/orders">${esc(t('plan.orderDetails'))}</a></div>`;
     }
     if (!p) {
-        return `<div class="banner"><span>أول حلقة في كل كورس مجانية. الباقي بيفتح بالاشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
+        return `<div class="banner"><span>${esc(t('plan.freeFirst'))}</span><a class="inline" href="#/subscribe">${esc(t('plan.seePlans'))}</a></div>`;
     }
-    return `<div class="banner on"><span>اشتراكك شغال: ${esc(planLabel(p))} حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}.</span><a class="inline" href="#/subscribe">إدارة الاشتراك</a></div>`;
+    return `<div class="banner on"><span>${esc(t('plan.active', { plan: planLabel(p), date: new Date(p.until).toLocaleDateString(localeOf()) }))}</span><a class="inline" href="#/subscribe">${esc(t('plan.manage'))}</a></div>`;
 }
 
 // ---------- الصفحات ----------
@@ -433,44 +449,44 @@ function sectionPage(id) {
     <p class="intro">${esc(section.blurb)}</p>
   </section>
   ${seriesOf(id).length ? `<section class="block">
-    <h2>الكورسات</h2>
+    <h2>${esc(t('section.courses'))}</h2>
     <div class="list">
       ${seriesOf(id).map((s) => `<a class="course" href="#/c/${s.id}">
         <span class="course-title">${esc(s.title)}</span>
-        <span class="course-meta"><span class="tag">${count(s.episodes.length, EP_WORD)}</span><span>${esc(fmtDur(epSeconds(s)))}</span><span class="tag ready">${count(chapterCount(s), CHAP_WORD)}</span><span class="tag free">أول حلقة مجانية</span></span>
+        <span class="course-meta"><span class="tag">${count(s.episodes.length, EP_WORD)}</span><span>${esc(fmtDur(epSeconds(s)))}</span><span class="tag ready">${count(chapterCount(s), CHAP_WORD)}</span><span class="tag free">${esc(t('section.firstFree'))}</span></span>
         <span class="course-summary">${esc(s.blurb)}</span>
       </a>`).join('')}
     </div>
   </section>` : ''}
   ${list.some((c) => contentReady.includes(c.id)) ? `<section class="block">
-    <h2>كورسات مكتوبة</h2>
+    <h2>${esc(t('section.written'))}</h2>
     <div class="list">
       ${list.filter((c) => contentReady.includes(c.id)).map((c) => `<a class="course" href="#/c/${c.id}">
         <span class="course-title">${esc(c.title)}</span>
-        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span><span class="tag ready">شرح كامل وتمارين</span><span class="tag free">درس مجاني</span></span>
+        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span><span class="tag ready">${esc(t('section.fullExplain'))}</span><span class="tag free">${esc(t('section.freeLesson'))}</span></span>
         <span class="course-summary">${esc(c.summary)}</span>
       </a>`).join('')}
     </div>
   </section>` : ''}
   ${labs.filter((l) => l.section === id).map((l) => `<a class="lab-entry" href="#/lab/${l.id}"><strong>${esc(l.title)}</strong><span>${esc(l.summary)}</span></a>`).join('')}
   ${trackOf(id) ? `<section class="block">
-    <h2>المسار الكامل</h2>
+    <h2>${esc(t('home.fullTrack'))}</h2>
     ${(() => {
-      const t = trackOf(id);
-      const tot = trackTotals(t);
+      const tr = trackOf(id);
+      const tot = trackTotals(tr);
       return `<a class="course" href="#/t/${id}">
-        <span class="course-title">${esc(t.title)}</span>
-        <span class="course-meta"><span class="tag">${count(t.levels.length, LEVEL_WORD)}</span><span>${count(tot.units, UNIT_WORD)}</span>${tot.ready ? '<span class="tag ready">شغال</span>' : '<span class="tag soon">المحتوى قيد الإنتاج</span>'}</span>
-        <span class="course-summary">مستويات بالترتيب، امتحان في آخر كل وحدة، وشهادة بكود تحقق.</span>
+        <span class="course-title">${esc(tr.title)}</span>
+        <span class="course-meta"><span class="tag">${count(tr.levels.length, LEVEL_WORD)}</span><span>${count(tot.units, UNIT_WORD)}</span>${tot.ready ? `<span class="tag ready">${esc(t('section.running'))}</span>` : `<span class="tag soon">${esc(t('section.inProduction'))}</span>`}</span>
+        <span class="course-summary">${esc(t('section.trackSummary'))}</span>
       </a>`;
     })()}
   </section>` : ''}
   ${fieldBooks.length ? `<section class="block">
-    <h2>كتب المجال</h2>
+    <h2>${esc(t('section.fieldBooks'))}</h2>
     <div class="bookgrid">${fieldBooks.map(bookCard).join('')}</div>
-    <a class="back" href="#/store">كل المكتبة</a>
+    <a class="back" href="#/store">${esc(t('section.allBooks'))}</a>
   </section>` : ''}
-  <a class="back" href="#/">كل المجالات</a>`;
+  <a class="back" href="#/">${esc(t('section.allFields'))}</a>`;
 }
 
 function bookCard(b) {
@@ -478,7 +494,7 @@ function bookCard(b) {
       <span class="cover tone-${esc(b.tone)}"><span class="cover-field">${esc(sectionTitle(b.field))}</span><span class="cover-title">${esc(b.title)}</span><span class="cover-mark">GU</span></span>
       <span class="bookcard-body">
         <span class="bookcard-title">${esc(b.title)}</span>
-        <span class="bookcard-meta">${b.pages} صفحة · PDF</span>
+        <span class="bookcard-meta">${esc(t('book.pages', { n: b.pages }))}</span>
         ${priceLine(bookPrice(b))}
       </span>
     </a>`;
@@ -494,45 +510,45 @@ function coursePage(id) {
     return `
   <section class="head">
     <h1>${esc(course.title)}</h1>
-    <p class="fact">${count(course.lessons.length, LESSON_WORD)}${content ? ' · شرح كامل وتمارين' : ' · خطة الكورس'}</p>
+    <p class="fact">${count(course.lessons.length, LESSON_WORD)}${content ? ` · ${esc(t('section.fullExplain'))}` : ` · ${esc(t('course.planShort'))}`}</p>
     <p class="intro">${esc(course.summary)}</p>
   </section>
   ${planBanner()}
   <section class="block">
-    <h2>التفاصيل</h2>
+    <h2>${esc(t('course.details'))}</h2>
     <dl class="facts">
-      <div><dt>المجال</dt><dd>${esc(sectionTitle(course.section))}</dd></div>
-      <div><dt>المستوى</dt><dd>${esc(course.level)}</dd></div>
-      <div><dt>الدروس المفتوحة</dt><dd>${openCount} من ${course.lessons.length}</dd></div>
-      <div><dt>خلصت</dt><dd>${done.length} من ${course.lessons.length}</dd></div>
-      <div><dt>اللغة</dt><dd>عربي</dd></div>
+      <div><dt>${esc(t('course.field'))}</dt><dd>${esc(sectionTitle(course.section))}</dd></div>
+      <div><dt>${esc(t('course.level'))}</dt><dd>${esc(course.level)}</dd></div>
+      <div><dt>${esc(t('course.openLessons'))}</dt><dd>${esc(t('course.ofTotal', { a: openCount, b: course.lessons.length }))}</dd></div>
+      <div><dt>${esc(t('course.doneLabel'))}</dt><dd>${esc(t('course.ofTotal', { a: done.length, b: course.lessons.length }))}</dd></div>
+      <div><dt>${esc(t('course.language'))}</dt><dd>${esc(t('course.arabic'))}</dd></div>
     </dl>
   </section>
   <section class="block">
-    <h2>هتتعلم إيه</h2>
+    <h2>${esc(t('course.learn'))}</h2>
     <ul class="bullets">${course.learn.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   </section>
   <section class="block">
-    <h2>خطة الكورس</h2>
+    <h2>${esc(t('course.plan'))}</h2>
     ${stagesOf(course).map((stage) => `
       <div class="stage">
         <p class="stage-label">${esc(stage)}</p>
         <ul class="lessons">
           ${course.lessons.map((l, i) => l.stage !== stage ? '' : (unlocked(course, i)
-            ? `<li><a class="lesson" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span>${done.includes(i) ? '<span class="tag ready">خلصته</span>' : ''}${l.free ? '<span class="tag free">مجاني</span>' : '<span class="tag">مفتوح</span>'}</a></li>`
-            : `<li><a class="lesson locked" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span><span class="tag">بالاشتراك</span></a></li>`)).join('')}
+            ? `<li><a class="lesson" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span>${done.includes(i) ? `<span class="tag ready">${esc(t('course.done'))}</span>` : ''}${l.free ? `<span class="tag free">${esc(t('course.free'))}</span>` : `<span class="tag">${esc(t('course.open'))}</span>`}</a></li>`
+            : `<li><a class="lesson locked" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span><span class="tag">${esc(t('course.bySub'))}</span></a></li>`)).join('')}
         </ul>
       </div>`).join('')}
-    <p class="note">${free ? 'أول درس مفتوح بالكامل من غير اشتراك. ' : ''}${content ? 'كل درس فيه شرح وأمثلة وتمرين بحل واختبار قصير.' : 'المحتوى الكامل للكورس ده بيتضاف بنفس شكل مجال البرمجة.'}</p>
+    <p class="note">${free ? `${esc(t('course.noteFree'))} ` : ''}${content ? esc(t('course.noteContent')) : esc(t('course.noteSoon'))}</p>
   </section>
   <section class="block">
-    <h2>الخطوة الجاية</h2>
+    <h2>${esc(t('course.next'))}</h2>
     <div class="actions">
-      ${unlocked(course, 0) ? `<a class="btn primary" href="#/c/${course.id}/l/0">ابدأ الدرس الأول</a>` : ''}
-      <a class="btn" href="#/subscribe">${planState() ? 'الباقات والتفعيل' : 'اشترك وافتح الكورس'}</a>
+      ${unlocked(course, 0) ? `<a class="btn primary" href="#/c/${course.id}/l/0">${esc(t('course.startFirst'))}</a>` : ''}
+      <a class="btn" href="#/subscribe">${planState() ? esc(t('course.plansActivate')) : esc(t('course.subscribeOpen'))}</a>
     </div>
   </section>
-  <a class="back" href="#/s/${course.section}">كل كورسات ${esc(sectionTitle(course.section))}</a>`;
+  <a class="back" href="#/s/${course.section}">${esc(t('course.backToSection', { field: sectionTitle(course.section) }))}</a>`;
 }
 
 function lessonPage(courseId, index) {
@@ -672,12 +688,12 @@ function bookPage(id) {
     </div>
   </div>
   <section class="block">
-    <h2>التفاصيل</h2>
+    <h2>${esc(t('course.details'))}</h2>
     <dl class="facts">
-      <div><dt>المجال</dt><dd>${esc(sectionTitle(b.field))}</dd></div>
+      <div><dt>${esc(t('course.field'))}</dt><dd>${esc(sectionTitle(b.field))}</dd></div>
       <div><dt>الصفحات</dt><dd>${b.pages}</dd></div>
       <div><dt>الصيغة</dt><dd>PDF</dd></div>
-      <div><dt>اللغة</dt><dd>عربي</dd></div>
+      <div><dt>${esc(t('course.language'))}</dt><dd>${esc(t('course.arabic'))}</dd></div>
       <div><dt>التسليم</dt><dd>واتساب بعد تأكيد الطلب</dd></div>
     </dl>
   </section>
@@ -690,7 +706,7 @@ function bookPage(id) {
       <li>بعد تأكيد الدفع بيوصلك ملف الـ PDF على نفس الرقم.</li>
     </ol>
   </section>
-  <a class="back" href="#/store">كل المكتبة</a>`;
+  <a class="back" href="#/store">${esc(t('section.allBooks'))}</a>`;
 }
 
 function unlockPage() {
@@ -709,7 +725,7 @@ function unlockPage() {
     <p class="para">فعّال حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}${lic && lic.key ? ` · الكود ${esc(maskKey(lic.key))}` : ''}.</p>
     <button type="button" class="btn" data-unplan>إزالة الاشتراك من الجهاز</button>
   </div>` : ''}
-  ${rev && !p ? `<div class="banner bad"><span>آخر محاولة: ${esc(LOCK_AR[rev.reason] || 'الكود ملغي')}.</span></div>` : ''}
+  ${rev && !p ? `<div class="banner bad"><span>${esc(t('plan.lastTry', { reason: lockReason(rev.reason) }))}</span></div>` : ''}
   <form class="codeform" data-licenseform>
     <input type="text" name="key" placeholder="كود الشراء" autocomplete="off" spellcheck="false" dir="ltr">
     <button class="btn primary" type="submit">تفعيل</button>
@@ -896,7 +912,7 @@ function developerPage() {
     <dl class="facts">
       <div><dt>الاسم</dt><dd>هاني وليد اسكندر</dd></div>
       <div><dt>الدور</dt><dd>مؤسس Golden Union Group</dd></div>
-      <div><dt>المجال</dt><dd>البرمجة والأمن السيبراني</dd></div>
+      <div><dt>${esc(t('course.field'))}</dt><dd>البرمجة والأمن السيبراني</dd></div>
       <div><dt>الإشراف</dt><dd>إنتاج كورسات الشركة</dd></div>
     </dl>
     <p class="para">الاسم بالإنجليزي: <bdi>Hany Walid Eskandar</bdi></p>
@@ -1109,7 +1125,7 @@ function seriesPage(id) {
         <span class="epnum">${e.n}</span>
         <span class="epbody">
           <span class="eptitle">${esc(e.title)}</span>
-          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${epLive(s, e) ? '<span class="tag ready">فيديو متاح</span>' : epVideo(s, e) ? '<span class="tag soon">مجدول</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : '<span class="tag">بالاشتراك</span>'}</span>
+          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${epLive(s, e) ? '<span class="tag ready">فيديو متاح</span>' : epVideo(s, e) ? '<span class="tag soon">مجدول</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : `<span class="tag">${esc(t('course.bySub'))}</span>`}</span>
           <span class="eptopic">${esc(e.topic)}</span>
         </span>
       </a></li>`;
@@ -1689,8 +1705,8 @@ function verifyResultHtml(r, code) {
         <p class="vtitle">شهادة صحيحة</p>
         <dl class="facts">
           <div><dt>الاسم</dt><dd>${esc(e.name)}</dd></div>
-          <div><dt>المجال</dt><dd>${esc(s ? s.title : e.field)}</dd></div>
-          <div><dt>المستوى</dt><dd>${esc(e.level === 'field' ? 'المجال كامل' : levelName(e.level))}</dd></div>
+          <div><dt>${esc(t('course.field'))}</dt><dd>${esc(s ? s.title : e.field)}</dd></div>
+          <div><dt>${esc(t('course.level'))}</dt><dd>${esc(e.level === 'field' ? 'المجال كامل' : levelName(e.level))}</dd></div>
           <div><dt>تاريخ الإصدار</dt><dd>${esc(fmtDate(e.issued))}</dd></div>
           <div><dt>الكود</dt><dd>${esc(codeLabel(e.code))}</dd></div>
         </dl>
