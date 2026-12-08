@@ -1528,17 +1528,17 @@ function drawPaper(unit, embedded, pool) {
 }
 
 function examPage(field, unitId) {
-    const t = trackOf(field);
-    const found = t ? findUnit(t, unitId) : null;
+    const tr = trackOf(field);
+    const found = tr ? findUnit(tr, unitId) : null;
     if (!found) return notFound();
     const { level, unit } = found;
     const embedded = (unit.exam && unit.exam.questions) || [];
     const bank = drawPaper(unit, embedded, getBank(field, level.id) || []);
     if (!bank.length) {
-        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">أسئلة الوحدة دي بتتضاف مع محتواها.</p></section><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
+        return `<section class="head"><h1>${esc(t('exam.title', { unit: unit.title }))}</h1><p class="intro">${esc(t('unit.questionsLater'))}</p></section><a class="back" href="#/t/${field}/u/${unitId}">${esc(t('exam.backUnit'))}</a>`;
     }
     if (!fieldOpen(field)) {
-        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">الامتحان بيفتح بالاشتراك.</p></section><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/unlock">عندك كود؟</a></div><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
+        return `<section class="head"><h1>${esc(t('exam.title', { unit: unit.title }))}</h1><p class="intro">${esc(t('exam.lockedIntro'))}</p></section><div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a><a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a></div><a class="back" href="#/t/${field}/u/${unitId}">${esc(t('exam.backUnit'))}</a>`;
     }
     const pass = passMarkOf(unit);
     if (examRun && examRun.field === field && examRun.unitId === unitId && examRun.done) {
@@ -1551,9 +1551,9 @@ function examPage(field, unitId) {
     const run = examRun;
     return `
   <section class="head">
-    <h1>امتحان ${esc(unit.title)}</h1>
-    <p class="fact">${count(run.questions.length, QUESTION_WORD)} · النجاح من ${pass}%</p>
-    <p class="intro">جاوب على كل الأسئلة وبعدين سلّم. التصحيح فوري، وبتشوف كل سؤال وليه صح أو غلط.</p>
+    <h1>${esc(t('exam.title', { unit: unit.title }))}</h1>
+    <p class="fact">${count(run.questions.length, QUESTION_WORD)} · ${esc(t('exam.passLine', { pass }))}</p>
+    <p class="intro">${esc(t('exam.intro'))}</p>
   </section>
   <form id="examForm" class="examform">
     ${run.questions.map((q, qi) => `
@@ -1561,7 +1561,7 @@ function examPage(field, unitId) {
       <legend class="qtext"><span class="qnum">${qi + 1}</span> ${esc(q.text)}</legend>
       ${q.options.map((opt, oi) => `<label class="opt"><input type="radio" name="q${qi}" value="${oi}"><span>${esc(opt)}</span></label>`).join('')}
     </fieldset>`).join('')}
-    <div class="actions"><button class="btn primary" type="submit" data-exam-submit>سلّم الامتحان</button><a class="btn" href="#/t/${field}/u/${unitId}">إلغاء</a></div>
+    <div class="actions"><button class="btn primary" type="submit" data-exam-submit>${esc(t('exam.submit'))}</button><a class="btn" href="#/t/${field}/u/${unitId}">${esc(t('common.cancel'))}</a></div>
   </form>`;
 }
 
@@ -1580,43 +1580,44 @@ function examReview(field, unit, run) {
     const passed = score >= run.pass && weak.length === 0;
     return `
   <section class="head">
-    <h1>${passed ? 'عدّيت الامتحان' : 'الامتحان محتاج محاولة تانية'}</h1>
-    <p class="fact">${score}% · ${correct} من ${run.questions.length} صح · النجاح من ${run.pass}%</p>
-    <p class="intro">${passed ? 'الوحدة دي خلصت. اللي بعدها اتفتح في المسار.' : weak.length ? `عدّيت الحد العام، بس محتاج ٦٠٪ على الأقل في كل محور. ضعيف عندك: ${weak.map((r) => esc(axisLabel(r.ax))).join('، ')}.` : 'راجع الأسئلة تحت، وبعدها أعد المحاولة بورقة جديدة.'}</p>
+    <h1>${passed ? esc(t('exam.passedTitle')) : esc(t('exam.failedTitle'))}</h1>
+    <p class="fact">${esc(t('exam.scoreLine', { score, correct, total: run.questions.length, pass: run.pass }))}</p>
+    <p class="intro">${passed ? esc(t('exam.passedBody')) : weak.length ? esc(t('exam.axisWeak', { floor: Math.round(floor * 100), axes: weak.map((r) => axisLabel(r.ax)).join('، ') })) : esc(t('exam.retryBody'))}</p>
   </section>
   ${axisRows.length > 1 ? `<section class="block">
-    <h2>نتيجتك في كل محور</h2>
+    <h2>${esc(t('exam.axisTitle'))}</h2>
     <dl class="facts">
-      ${axisRows.map((r) => `<div><dt>${esc(axisLabel(r.ax))}</dt><dd>${r.ok} من ${r.total} · ${r.pct}%${r.below ? ' · أقل من الحد' : ''}</dd></div>`).join('')}
+      ${axisRows.map((r) => `<div><dt>${esc(axisLabel(r.ax))}</dt><dd>${esc(t('exam.axisRow', { ok: r.ok, total: r.total, pct: r.pct }))}${r.below ? esc(t('exam.belowFloor')) : ''}</dd></div>`).join('')}
     </dl>
   </section>` : ''}
   <section class="block">
-    <h2>مراجعة الأسئلة</h2>
+    <h2>${esc(t('exam.reviewTitle'))}</h2>
     <ol class="review">
       ${run.questions.map((q, i) => {
         const mine = run.answers[i];
         const ok = mine === q.answer;
         return `<li class="revcard ${ok ? 'ok' : 'bad'}">
         <p class="qtext"><span class="qnum">${i + 1}</span> ${esc(q.text)}</p>
-        <p class="revline"><span class="tag ${ok ? 'ready' : 'soon'}">${ok ? 'إجابتك صح' : 'إجابتك غلط'}</span></p>
-        ${ok ? '' : `<p class="revline">إجابتك: ${mine === null ? 'مجاوبتش' : esc(q.options[mine])}</p>`}
-        <p class="revline">الإجابة الصح: <b>${esc(q.options[q.answer])}</b></p>
+        <p class="revline"><span class="tag ${ok ? 'ready' : 'soon'}">${ok ? esc(t('exam.answerRight')) : esc(t('exam.answerWrong'))}</span></p>
+        ${ok ? '' : `<p class="revline">${esc(t('exam.yourAnswer', { a: mine === null ? t('exam.noAnswer') : q.options[mine] }))}</p>`}
+        <p class="revline">${esc(t('exam.rightAnswerLabel'))} <b>${esc(q.options[q.answer])}</b></p>
         ${q.why ? `<p class="why">${esc(q.why)}</p>` : ''}
       </li>`;
       }).join('')}
     </ol>
     <div class="actions">
-      <a class="btn primary" href="#/t/${field}/u/${run.unitId}/exam" data-exam-retry>محاولة تانية</a>
-      <a class="btn" href="#/t/${field}/u/${run.unitId}">الوحدة</a>
-      <a class="btn" href="#/t/${field}">المسار</a>
+      <a class="btn primary" href="#/t/${field}/u/${run.unitId}/exam" data-exam-retry>${esc(t('exam.tryAgain'))}</a>
+      <a class="btn" href="#/t/${field}/u/${run.unitId}">${esc(t('lesson.backUnit'))}</a>
+      <a class="btn" href="#/t/${field}">${esc(t('unit.backTrack'))}</a>
     </div>
   </section>`;
 }
 
 // ---------- الشهادات ----------
+const LOCALES = { ar: 'ar-EG', en: 'en-GB', fr: 'fr-FR', it: 'it-IT' };
 const fmtDate = (iso) => {
     const d = new Date(String(iso) + 'T00:00:00');
-    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString(LOCALES[lang()] || 'ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
 function certRequestBody(field, levelId, name) {
