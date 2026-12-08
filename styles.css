@@ -701,3 +701,11 @@ div.chap { cursor: default; }
   body { padding: 0; }
   .certcard { box-shadow: none; border-color: #bbb; }
 }
+
+/* ===== v4.1: صفحات الدروس والتمارين ===== */
+.exercise { border: 1px solid var(--hair); border-radius: var(--radius); padding: 14px; background: #fff; }
+.exercise .para { margin-top: 0; }
+.sol { margin-top: 10px; }
+.sol summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--teal); padding: 6px 0; }
+.sol .codebox { margin-top: 8px; }
+.lessonrow .lmeta { font-size: 12px; color: var(--ink2); }

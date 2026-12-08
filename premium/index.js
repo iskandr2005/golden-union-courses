@@ -1,36 +1,63 @@
-// مسارات «من الصفر للاحتراف»: ملف لكل مجال. الوحدات بتتضاف لما المحتوى يوصل.
-import { track as dev } from './dev.js';
-import { track as cyber } from './cyber.js';
-import { track as net } from './net.js';
-import { track as data } from './data.js';
-import { track as design } from './design.js';
-import { track as marketing } from './marketing.js';
-import { track as ecommerce } from './ecommerce.js';
-import { track as office } from './office.js';
-import { track as business } from './business.js';
-import { track as biz } from './biz.js';
-import { track as finance } from './finance.js';
-import { track as media } from './media.js';
-import { track as lang } from './lang.js';
-import { track as law } from './law.js';
-import { track as academic } from './academic.js';
+// مسارات «من الصفر للاحتراف»: ملف لكل مجال ولكل مستوى، بيتحمّل وقت الحاجة.
+// الشكل الكامل للمحتوى في docs/premium-manifest.md
 
-export const premiumTracks = {
-    'dev': dev,
-    'cyber': cyber,
-    'net': net,
-    'data': data,
-    'design': design,
-    'marketing': marketing,
-    'ecommerce': ecommerce,
-    'office': office,
-    'business': business,
-    'biz': biz,
-    'finance': finance,
-    'media': media,
-    'lang': lang,
-    'law': law,
-    'academic': academic
+export const LEVELS = [
+    { id: 'beginner', name: 'مبتدئ' },
+    { id: 'intermediate', name: 'متوسط' },
+    { id: 'advanced', name: 'متقدم' },
+    { id: 'pro', name: 'احتراف' }
+];
+
+export const fieldMeta = {
+    dev: 'تطوير الويب والتطبيقات',
+    cyber: 'الأمن السيبراني',
+    net: 'الشبكات والأنظمة',
+    data: 'البيانات والذكاء الاصطناعي',
+    design: 'التصميم والمحتوى',
+    marketing: 'التسويق الرقمي',
+    ecommerce: 'التجارة الإلكترونية',
+    office: 'المهارات المكتبية',
+    business: 'إدارة الأعمال',
+    biz: 'البيزنس وريادة الأعمال',
+    finance: 'المحاسبة والمالية',
+    media: 'التصوير والصوت',
+    lang: 'اللغات',
+    law: 'القانون',
+    academic: 'المواد الدراسية'
 };
 
-export const trackOf = (field) => premiumTracks[field] || null;
+const cache = new Map();
+const loading = new Map();
+
+export const levelKey = (field, levelId) => `${field}/${levelId}`;
+
+export function getLevel(field, levelId) {
+    const k = levelKey(field, levelId);
+    return cache.has(k) ? cache.get(k) : null;
+}
+
+export function isLoaded(field) {
+    return LEVELS.every((l) => cache.has(levelKey(field, l.id)));
+}
+
+export function loadLevel(field, levelId) {
+    const k = levelKey(field, levelId);
+    if (cache.has(k)) return Promise.resolve(cache.get(k));
+    if (loading.has(k)) return loading.get(k);
+    const p = import(`./${field}/${levelId}.js`)
+        .then((m) => { const lv = (m && m.level) || null; cache.set(k, lv); return lv; })
+        .catch(() => { cache.set(k, null); return null; });
+    loading.set(k, p);
+    return p;
+}
+
+export function loadTrack(field) {
+    return Promise.all(LEVELS.map((l) => loadLevel(field, l.id)));
+}
+
+export function trackLevels(field) {
+    return LEVELS.map((l) => {
+        const lv = getLevel(field, l.id);
+        return { id: l.id, name: l.name, units: (lv && lv.units) || [] };
+    });
+}

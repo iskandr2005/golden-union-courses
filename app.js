@@ -5,7 +5,7 @@ import { plans, planById, markets, marketOf, currencies, payment, checkoutNote }
 import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
 import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
-import { trackOf, premiumTracks, findUnit, trackTotals, passMarkOf, levelName } from './tracks.js';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, isLoaded, fieldMeta } from './tracks.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
@@ -912,8 +912,17 @@ function trackStat(field, track) {
 }
 
 // ---------- صفحات المسار الكامل ----------
+let tracksLoading = false;
+
 function tracksPage() {
-    const rows = sections.filter((s) => trackOf(s.id));
+    const rows = sections.filter((s) => fieldMeta[s.id]);
+    if (!rows.every((s) => isLoaded(s.id)) && !tracksLoading) {
+        tracksLoading = true;
+        Promise.all(rows.map((s) => loadTrack(s.id))).then(() => {
+            tracksLoading = false;
+            if (location.hash.indexOf('#/tracks') === 0) render();
+        });
+    }
     return `
   <section class="head">
     <h1>المسارات الكاملة</h1>
@@ -934,7 +943,7 @@ function tracksPage() {
       </a>`;
       }).join('')}
     </div>
-    <p class="note">المحتوى بيتضاف وحدة وحدة. المسار المجاني (الحلقات) شغال بالكامل من صفحة كل مجال.</p>
+    <p class="note">المحتوى بيتضاف مستوى مستوى. المسار المجاني (الحلقات) شغال بالكامل من صفحة كل مجال.</p>
   </section>
   <a class="back" href="#/">الرئيسية</a>`;
 }
@@ -945,7 +954,6 @@ function trackPage(field) {
     if (!s || !t) return notFound();
     const tot = trackTotals(t);
     const st = trackStat(field, t);
-    const open = fieldOpen(field);
     return `
   <section class="head">
     <h1>${esc(t.title)}</h1>
@@ -977,7 +985,7 @@ function trackPage(field) {
             </a></li>`;
           }).join('')}
         </ul>` : `<p class="note">وحدات المستوى ده بتتضاف أول ما محتواها يخلص.</p>`}
-        ${done ? `<div class="certline"><span class="tag ready">شهادة ${esc(level.name)} جاهزة</span>${open ? `<button class="btn small" type="button" data-cert-request data-field="${field}" data-level="${level.id}">اطلب الشهادة</button>` : `<a class="inline" href="#/subscribe">اشترك عشان تطلبها</a>`}</div>` : ''}
+        ${done ? `<div class="certline"><span class="tag ready">شهادة ${esc(level.name)} جاهزة</span>${fieldOpen(field) ? `<button class="btn small" type="button" data-cert-request data-field="${field}" data-level="${level.id}">اطلب الشهادة</button>` : `<a class="inline" href="#/subscribe">اشترك عشان تطلبها</a>`}</div>` : ''}
       </div>`).join('')}
     </div>
   </section>
@@ -985,7 +993,7 @@ function trackPage(field) {
     <h2>شهادة المجال</h2>
     <p class="para">${st.complete ? 'خلصت كل وحدات المجال وعدّيت امتحاناتها. شهادة المجال جاهزة للطلب، وبتطلع بكود تحقق أي حد يقدر يتأكد منه.' : `شهادة المجال بتطلع لما تخلص كل المستويات (${st.passed} من ${st.units} وحدة لحد دلوقتي).`}</p>
     <div class="actions">
-      ${st.complete && open ? `<button class="btn primary" type="button" data-cert-request data-field="${field}" data-level="field">اطلب شهادة المجال</button>` : ''}
+      ${st.complete && fieldOpen(field) ? `<button class="btn primary" type="button" data-cert-request data-field="${field}" data-level="field">اطلب شهادة المجال</button>` : ''}
       <a class="btn" href="#/verify">التحقق من شهادة</a>
     </div>
     <form class="certform" id="certForm" hidden>
@@ -998,7 +1006,6 @@ function trackPage(field) {
 }
 
 function unitPage(field, unitId) {
-    const s = sections.find((x) => x.id === field);
     const t = trackOf(field);
     const found = t ? findUnit(t, unitId) : null;
     if (!found) return notFound();
@@ -1011,18 +1018,19 @@ function unitPage(field, unitId) {
     return `
   <section class="head">
     <h1>${esc(unit.title)}</h1>
-    <p class="fact">${esc(t.title)} · ${esc(level.name)} · ${count(unit.lessons.length, LESSON_WORD)}</p>
+    <p class="fact">${esc(level.name)} · ${count(unit.lessons.length, LESSON_WORD)}${questions ? ` · ${count(questions, QUESTION_WORD)}` : ''}</p>
+    ${unit.summary ? `<p class="intro">${esc(unit.summary)}</p>` : ''}
   </section>
   <section class="block">
     <h2>دروس الوحدة</h2>
     <ul class="lessonlist">
       ${unit.lessons.map((l, i) => {
         const done = lessonDone(field, unit.id, l.id);
-        return `<li>
-        <button class="lessonrow${done ? ' done' : ''}" type="button" data-lesson="${unit.id}:${l.id}" data-field="${field}"${open ? '' : ' disabled'}>
+        const bits = [l.minutes ? `${l.minutes} دقيقة` : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? 'فيديو' : ''].filter(Boolean).join(' · ');
+        return `<li><a class="lessonrow${done ? ' done' : ''}" href="#/t/${field}/u/${unit.id}/l/${l.id}">
           <span class="lnum">${done ? '✓' : i + 1}</span>
-          <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${l.minutes ? `${l.minutes} دقيقة` : ''}${l.kind === 'video' ? ' · فيديو' : ''}</span></span>
-        </button></li>`;
+          <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${esc(bits)}</span></span>
+        </a></li>`;
       }).join('')}
     </ul>
     ${open ? '' : '<p class="note">الوحدات والدروس بتفتح بالاشتراك. الهيكل والتقدّم بتشوفهم من غير اشتراك.</p>'}
@@ -1038,6 +1046,68 @@ function unitPage(field, unitId) {
     <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? 'أعد الامتحان' : 'ابدأ الامتحان'}</a>` : '<a class="btn primary" href="#/subscribe">اشترك عشان تمتحن</a>'}</div>` : '<p class="note">أسئلة الوحدة بتتضاف مع محتواها.</p>'}
   </section>
   <a class="back" href="#/t/${field}">المسار</a>`;
+}
+
+function blockHtml(b) {
+    if (!b || !b.type) return '';
+    if (b.type === 'text') return `<p class="para">${esc(b.text)}</p>`;
+    if (b.type === 'note') return `<p class="note">${esc(b.text)}</p>`;
+    if (b.type === 'list') return `<ul class="bullets">${(b.items || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
+    if (b.type === 'code') return `<div class="codebox"><button class="copy" type="button" data-copy>نسخ</button><pre dir="ltr"><code>${esc(b.code)}</code></pre></div>`;
+    return '';
+}
+
+function trackLessonPage(field, unitId, lessonId) {
+    const t = trackOf(field);
+    const found = t ? findUnit(t, unitId) : null;
+    if (!found) return notFound();
+    const { level, unit } = found;
+    const idx = unit.lessons.findIndex((l) => l.id === lessonId);
+    if (idx < 0) return notFound();
+    const lesson = unit.lessons[idx];
+    const open = fieldOpen(field);
+    const done = lessonDone(field, unit.id, lesson.id);
+    const prev = unit.lessons[idx - 1];
+    const next = unit.lessons[idx + 1];
+    const chapters = lesson.chapters || [];
+    const playable = !!(open && lesson.video);
+    return `
+  <section class="head">
+    <h1>${esc(lesson.title)}</h1>
+    <p class="fact">${esc(level.name)} · درس ${idx + 1} من ${unit.lessons.length}${lesson.minutes ? ` · ${lesson.minutes} دقيقة` : ''}</p>
+    ${lesson.summary ? `<p class="intro">${esc(lesson.summary)}</p>` : ''}
+  </section>
+  ${!open ? `<div class="player-state locked"><p class="ps-title">الدرس ده بيفتح بالاشتراك</p><p>الهيكل والأهداف والشباتر بتشوفهم من غير اشتراك.</p><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div></div>` : ''}
+  ${open ? (lesson.video
+        ? `<div class="player" id="player" data-video="${esc(lesson.video)}"><button class="player-poster" type="button" data-play><span class="pp-play">▶</span><span class="pp-label">شغّل الدرس</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
+        : `<div class="player-state soon"><p class="ps-title">فيديو الدرس لسه مش مرفوع</p><p>الشرح المكتوب والشباتر والتمرين تحت جاهزين، والفيديو هيشتغل هنا أول ما يترفع.</p></div>`) : ''}
+  ${(lesson.goals && lesson.goals.length) ? `<section class="block"><h2>هتتعلم إيه</h2><ul class="bullets">${lesson.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
+  ${chapters.length ? `<section class="block">
+    <h2>شباتر الدرس</h2>
+    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو.'}</p>
+    <ol class="chapters">
+      ${chapters.map((c) => `<li>${playable
+        ? `<button class="chap" type="button" data-seek="${secOf(c.t)}"><span class="ct">${esc(c.t)}</span><span class="cl">${esc(c.title)}</span></button>`
+        : `<div class="chap"><span class="ct">${esc(c.t)}</span><span class="cl">${esc(c.title)}</span></div>`}</li>`).join('')}
+    </ol>
+  </section>` : ''}
+  ${(lesson.blocks && lesson.blocks.length) ? `<section class="block"><h2>الشرح</h2>${lesson.blocks.map(blockHtml).join('')}</section>` : ''}
+  ${lesson.exercise ? `<section class="block">
+    <h2>تمرين</h2>
+    <div class="exercise">
+      <p class="para">${esc(lesson.exercise.task)}</p>
+      ${lesson.exercise.hint ? `<p class="note">تلميح: ${esc(lesson.exercise.hint)}</p>` : ''}
+      ${lesson.exercise.solution ? `<details class="sol"><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code>${esc(lesson.exercise.solution)}</code></pre></div></details>` : ''}
+    </div>
+  </section>` : ''}
+  <section class="block">
+    <div class="actions">
+      ${open ? `<button class="btn ${done ? '' : 'primary'}" type="button" data-lesson="${unit.id}:${lesson.id}" data-field="${field}">${done ? 'شيل علامة الإنجاز' : 'علّم الدرس كخلص'}</button>` : ''}
+      ${prev ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${prev.id}">الدرس السابق</a>` : ''}
+      ${next ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${next.id}">الدرس اللي بعده</a>` : `<a class="btn" href="#/t/${field}/u/${unit.id}">امتحان الوحدة</a>`}
+    </div>
+  </section>
+  <a class="back" href="#/t/${field}/u/${unit.id}">الوحدة</a>`;
 }
 
 let examRun = null;
@@ -1442,6 +1512,11 @@ app.addEventListener('submit', (e) => {
 
 function render() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (parts[0] === 't' && parts[1] && fieldMeta[parts[1]] && !isLoaded(parts[1])) {
+        app.innerHTML = `<section class="head"><h1>بنجهز المسار…</h1><p class="intro">ثانية واحدة.</p></section>`;
+        loadTrack(parts[1]).then(render);
+        return;
+    }
     let html;
     let tab = 'home';
     if (parts.length === 0) {
@@ -1467,6 +1542,8 @@ function render() {
         html = lab ? renderLab(lab.id) : notFound();
     } else if (parts[0] === 'tracks') {
         html = tracksPage(); tab = 'tracks';
+    } else if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[3] && parts[4] === 'l' && parts[5]) {
+        html = trackLessonPage(parts[1], parts[3], parts[5]); tab = 'tracks';
     } else if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[3] && parts[4] === 'exam') {
         html = examPage(parts[1], parts[3]); tab = 'tracks';
     } else if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[3]) {
@@ -1501,6 +1578,7 @@ function render() {
     window.scrollTo(0, 0);
     if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
     if (parts[0] === 'c' && parts[2] === 'e') initEpisode();
+    if (parts[0] === 't' && parts[2] === 'u' && parts[4] === 'l') initEpisode();
     if (parts[0] === 'verify') initVerify();
     if (parts[0] === 'cert') initCert();
     document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';

@@ -1,4 +1,4 @@
-const CACHE = 'gu-courses-v8';
+const CACHE = 'gu-courses-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -13,21 +13,6 @@ const ASSETS = [
   './tracks.js',
   './certs.js',
   './premium/index.js',
-  './premium/dev.js',
-  './premium/cyber.js',
-  './premium/net.js',
-  './premium/data.js',
-  './premium/design.js',
-  './premium/marketing.js',
-  './premium/ecommerce.js',
-  './premium/office.js',
-  './premium/business.js',
-  './premium/biz.js',
-  './premium/finance.js',
-  './premium/media.js',
-  './premium/lang.js',
-  './premium/law.js',
-  './premium/academic.js',
 
   './content/index.js',
   './content/python.js',

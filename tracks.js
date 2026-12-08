@@ -1,10 +1,13 @@
-// مسارات «من الصفر للاحتراف»: تعريف المستويات وأدوات الحساب.
-import { premiumTracks, trackOf } from './premium/index.js';
+// مسارات «من الصفر للاحتراف»: تجميع المستويات وأدوات الحساب.
+import { LEVELS, fieldMeta, loadTrack, trackLevels, isLoaded } from './premium/index.js';
 
-export const LEVEL_ORDER = ['beginner', 'intermediate', 'advanced', 'pro'];
-export const levelName = (id) => ({ beginner: 'مبتدئ', intermediate: 'متوسط', advanced: 'متقدم', pro: 'احتراف' }[id] || id);
+export { LEVELS, fieldMeta, loadTrack, isLoaded };
+export const levelName = (id) => (LEVELS.find((l) => l.id === id) || {}).name || id;
 
-export { premiumTracks, trackOf };
+export function trackOf(field) {
+    if (!fieldMeta[field]) return null;
+    return { field, title: `${fieldMeta[field]}: من الصفر للاحتراف`, levels: trackLevels(field) };
+}
 
 export function trackTotals(track) {
     const units = track.levels.reduce((n, l) => n + l.units.length, 0);
