@@ -1,6 +1,6 @@
 // اختبار بوابة الدرس المدفوع: بيجهّز حسابين تجريبيين، وبيجرب الخمس حالات على الدالة المنشورة.
 // بيتشغل من Cloud Shell (بيستخدم Application Default Credentials بتاعة صاحب المشروع).
-import { initializeApp, applicationDefault } from 'firebase-admin/app';
+import { initializeApp, applicationDefault, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import fs from 'node:fs';
 import { firebaseConfig } from '../firebase-config.js';
@@ -8,7 +8,12 @@ import { firebaseConfig } from '../firebase-config.js';
 const FN = 'https://hczivoldoudojeybnnxr.supabase.co/functions/v1/lesson-url';
 const LESSON = 'WEB-PREM-L1-U2-01';
 
-initializeApp({ projectId: firebaseConfig.projectId, credential: applicationDefault() });
+// SA_KEY: مسار مفتاح حساب الخدمة. من غيره بنستخدم Application Default Credentials.
+const keyPath = process.env.SA_KEY || '';
+const credential = keyPath
+    ? cert(JSON.parse(fs.readFileSync(keyPath, 'utf8')))
+    : applicationDefault();
+initializeApp({ projectId: firebaseConfig.projectId, credential });
 const auth = getAuth();
 const now = Math.floor(Date.now() / 1000);
 
