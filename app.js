@@ -2033,10 +2033,10 @@ function renderGate() {
       ${(!needsCountry && isUp) ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
       ${needsCountry ? '' : `<label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
       <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>`}
-      <label class="field"><span>${esc(t('gate.country'))}</span>
+      ${(needsCountry || isUp) ? `<label class="field"><span>${esc(t('gate.country'))}</span>
         <select name="country" required>${countryOptions(gate.country || '')}</select>
         <small class="note">${esc(t('gate.countryHint'))}</small>
-      </label>
+      </label>` : ''}
       <div class="actions"><button class="btn primary" type="submit"${gate.busy ? ' disabled' : ''}>${esc(needsCountry ? t('gate.save') : (isUp ? t('account.doSignup') : t('account.doSignin')))}</button></div>
     </form>
   </section>`;
@@ -2058,7 +2058,8 @@ async function onGateSubmit(ev) {
     if (gate.busy) return;
     const form = ev.currentTarget;
     const country = (form.country && form.country.value) || '';
-    if (!country) { gate.err = t('gate.needCountry'); renderGate(); return; }
+    const needsCountry = !!(gate.user && !gate.country) || gate.mode === 'signup';
+    if (needsCountry && !country) { gate.err = t('gate.needCountry'); renderGate(); return; }
     gate.busy = true; gate.err = ''; renderGate();
     try {
         if (gate.user && !gate.country) {
