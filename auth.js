@@ -28,14 +28,17 @@ export function initAuth() {
             import(`${SDK}firebase-auth.js`),
             import(`${SDK}firebase-firestore.js`)
         ]);
-        appRef = appMod.getApp ? appMod.getApp() : null;
-        if (!appRef) appRef = appMod.initializeApp(firebaseConfig);
+        // getApp() بيرمي استثناء لو مفيش app، فبنسأل getApps الأول.
+        const existing = appMod.getApps ? appMod.getApps() : [];
+        appRef = existing && existing.length ? existing[0] : appMod.initializeApp(firebaseConfig);
         authRef = authMod.getAuth(appRef);
         dbRef = dbMod.getFirestore(appRef);
         try { await authMod.setPersistence(authRef, authMod.browserLocalPersistence); } catch (e) { /* الوضع الخاص */ }
         mods = { appMod, authMod, dbMod };
         return mods;
     })();
+    // لو التحميل فشل (نت واقف مثلًا) بنصفّر الحالة عشان المحاولة الجاية تشتغل.
+    loading = loading.catch((e) => { loading = null; throw e; });
     return loading;
 }
 

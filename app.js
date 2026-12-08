@@ -977,7 +977,12 @@ async function initAccount() {
             acct.busy = true;
             acctSet(t('common.loading'));
             render();
-            const res = acct.mode === 'signup' ? await signUp(email, password, name) : await signIn(email, password);
+            let res;
+            try {
+                res = acct.mode === 'signup' ? await signUp(email, password, name) : await signIn(email, password);
+            } catch (e) {
+                res = { ok: false, key: 'auth.generic' };
+            }
             acct.busy = false;
             if (!res.ok) { acctSet(t(res.key), true); render(); return; }
             acct.user = currentUser();
