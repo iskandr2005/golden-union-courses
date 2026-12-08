@@ -1,4 +1,4 @@
-const CACHE = 'gu-courses-v5';
+const CACHE = 'gu-courses-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,16 @@ const ASSETS = [
   './app.js',
   './catalog.js',
   './labs.js',
+  './store-plans.js',
+  './store-books.js',
+  './countries.js',
+  './content/index.js',
+  './content/python.js',
+  './content/web.js',
+  './content/mobile.js',
+  './content/systems.js',
+  './content/games.js',
+  './content/databases.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

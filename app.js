@@ -1,5 +1,9 @@
 import { courses, sections, stagesOf } from './catalog.js';
 import { labs, labById, renderLab, initLab } from './labs.js';
+import { lessonContent, contentReady } from './content/index.js';
+import { plans, planById, markets, marketOf, currencies, payment, checkoutNote } from './store-plans.js';
+import { countries, countryByCode } from './countries.js';
+import { books, bookById, booksOfField, bundle } from './store-books.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -17,15 +21,154 @@ const app = document.getElementById('app');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bySection = (id) => courses.filter((c) => c.section === id);
 const sectionTitle = (id) => (sections.find((s) => s.id === id) || {}).title || '';
-const freeOf = (course) => course.lessons.filter((l) => l.free);
 const courseById = (id) => courses.find((c) => c.id === id);
 
-// كتب المجال: بيتضاف كتاب لما يبقى موجود فعلاً، وبيظهر لوحده في صفحة المجال.
-const books = {
-    // dev: [{ title: 'اسم الكتاب', file: 'https://.../book.pdf' }],
+// ---------- التخزين المحلي ----------
+const store = {
+    get(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+    },
+    set(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* التخزين مقفول */ }
+    },
+    del(key) {
+        try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    }
 };
 
-// صيغة العدد بالعربي: 3-10 جمع، و11 وفوق مفرد.
+// ---------- البلد والعملة ----------
+function detectCountry() {
+    const saved = store.get('gu.country', null);
+    if (saved && countryByCode(saved)) return saved;
+    const lang = (navigator.language || 'ar-EG').toUpperCase();
+    const region = lang.split('-')[1] || '';
+    return countryByCode(region) ? region : 'EG';
+}
+
+const state = { country: detectCountry(), q: '' };
+
+const market = () => markets[marketOf(state.country)];
+const currency = () => market().currency;
+
+function fmt(amount, cur = currency()) {
+    const c = currencies[cur] || currencies.USD;
+    const n = Number(amount).toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
+    return c.before ? `${c.short}${n}` : `${n} ${c.short}`;
+}
+
+function priceLine(amount) {
+    return `<span class="price">${esc(fmt(amount))}</span>`;
+}
+
+const planPrice = (t) => market().plans[t.priceKey];
+const bookPrice = (b) => market().books[b.priceClass];
+const bundlePrice = () => market().bundle;
+
+function countryLabel() {
+    const c = countryByCode(state.country);
+    return c ? c.ar : market().name;
+}
+
+function countryBar() {
+    return `<div class="countrybar">
+      <a class="countrychip" href="#/country"><span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].name)}</span></a>
+      <p class="countrybar-note">السعر النهائي بعملة بلدك. غيّر البلد من هنا في أي وقت.</p>
+    </div>`;
+}
+
+function countryListHtml() {
+    const q = state.q.trim();
+    const list = countries.filter((c) => !q
+        || c.ar.includes(q)
+        || c.en.toLowerCase().includes(q.toLowerCase())
+        || c.c.toLowerCase() === q.toLowerCase());
+    const shown = list.slice(0, 60);
+    return shown.map((c) => `<li><button type="button" class="countryrow${c.c === state.country ? ' on' : ''}" data-country="${c.c}"><span class="cname">${esc(c.ar)}</span><span class="cen">${esc(c.en)}</span></button></li>`).join('')
+        + (list.length > shown.length ? `<li class="countrymore">${list.length} بلد — اكتب حرفين تانيين لتضييق النتيجة</li>` : '')
+        + (list.length === 0 ? '<li class="countrymore">مفيش بلد بالاسم ده. جرّب الاسم بالإنجليزي.</li>' : '');
+}
+
+function countryPage() {
+    return `
+  <section class="head">
+    <h1>بلدك وعملتك</h1>
+    <p class="fact">${esc(countryLabel())} · ${esc(currencies[currency()].name)}</p>
+    <p class="intro">اختار بلدك، والسعر بيتغيّر لعملة بلدك على طول. كل سوق ليه سعره المناسب له: مصر أرخص، والخليج أعلى، وباقي العالم بالدولار.</p>
+  </section>
+  <div class="searchrow">
+    <input type="search" id="countrySearch" placeholder="ابحث باسم البلد..." value="${esc(state.q)}" autocomplete="off" dir="auto">
+  </div>
+  <ul class="countrylist">${countryListHtml()}</ul>
+  <p class="note">العملة بتتغيّر مع البلد، والسعر اللي بتشوفه هو سعر سوقك النهائي من غير أي تحويل.</p>
+  <a class="back" href="#/">رجوع</a>`;
+}
+
+// ---------- الاشتراك والتفعيل ----------
+const CODE_SALT = 'GU-COURSES-2026';
+
+function chk4(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).toUpperCase().padStart(4, '0').slice(-4);
+}
+
+function parseCode(raw) {
+    const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+    const m = code.match(/^GU-(S|P|C)-([A-Z]{2,6})-(\d{8})-([0-9A-F]{4})$/);
+    if (!m) return { ok: false, reason: 'شكل الكود مش صح. الكود بيبدأ بـ GU وبعده 4 أجزاء بشرطة.' };
+    const [, tierCode, field, exp, chk] = m;
+    const tier = { S: 'starter', P: 'pro', C: 'complete' }[tierCode];
+    const expect = chk4(`${tierCode}|${field}|${exp}|${CODE_SALT}`);
+    if (expect !== chk) return { ok: false, reason: 'الكود مش مطابق. اتأكد إنك كتبته كامل زي ما وصللك.' };
+    const y = Number(exp.slice(0, 4)), mo = Number(exp.slice(4, 6)), d = Number(exp.slice(6, 8));
+    const until = new Date(y, mo - 1, d, 23, 59, 59);
+    if (isNaN(until.getTime()) || until < new Date()) return { ok: false, reason: 'الكود ده انتهت صلاحيته.' };
+    if (tier === 'starter' && field === 'ALL') return { ok: false, reason: 'كود الباقة الأساسية لازم يكون فيه اسم المجال.' };
+    if (tier !== 'starter' && field !== 'ALL' && !sections.some((s) => s.id === field.toLowerCase())) {
+        return { ok: false, reason: 'المجال المكتوب في الكود مش موجود.' };
+    }
+    return { ok: true, plan: { tier, field: field === 'ALL' ? 'ALL' : field.toLowerCase(), until: until.toISOString() } };
+}
+
+function planState() {
+    const p = store.get('gu.plan', null);
+    if (!p || !p.until) return null;
+    if (new Date(p.until) < new Date()) return null;
+    return p;
+}
+
+function planLabel(p) {
+    const base = (planById(p.tier) || {}).name || p.tier;
+    if (p.tier === 'starter' && p.field && p.field !== 'ALL') return `${base} · ${sectionTitle(p.field)}`;
+    return base;
+}
+
+function unlocked(course, index) {
+    const lesson = course.lessons[index];
+    if (!lesson) return false;
+    if (lesson.free) return true;
+    const p = planState();
+    if (!p) return false;
+    if (p.tier === 'starter') return p.field === course.section;
+    return true;
+}
+
+// ---------- التقدم ----------
+const doneOf = (courseId) => store.get(`gu.done.${courseId}`, []);
+function toggleDone(courseId, index) {
+    const list = doneOf(courseId);
+    const next = list.includes(index) ? list.filter((i) => i !== index) : list.concat(index);
+    store.set(`gu.done.${courseId}`, next);
+    return next;
+}
+
+// ---------- أدوات عرض ----------
 function count(n, forms) {
     if (n === 1) return forms.one;
     if (n === 2) return forms.two;
@@ -36,87 +179,144 @@ function count(n, forms) {
 const COURSE_WORD = { one: 'كورس واحد', two: 'كورسين', few: 'كورسات', many: 'كورس' };
 const FIELD_WORD = { one: 'مجال واحد', two: 'مجالين', few: 'مجالات', many: 'مجال' };
 const LESSON_WORD = { one: 'درس واحد', two: 'درسين', few: 'دروس', many: 'درس' };
+const BOOK_WORD = { one: 'كتاب واحد', two: 'كتابين', few: 'كتب', many: 'كتاب' };
 
+function planBanner() {
+    const p = planState();
+    const pending = store.get('gu.orders', []).filter((o) => o.status === 'pending');
+    if (!p && pending.length) {
+        return `<div class="banner"><span>عندك طلب قيد المراجعة (${esc(pending[pending.length - 1].id)}). الاشتراك بيفتح بعد تأكيد التحويل.</span><a class="inline" href="#/orders">تفاصيل الطلب</a></div>`;
+    }
+    if (!p) {
+        return `<div class="banner"><span>أول درس في كل كورس مجاني. الباقي بيفتح بالاشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
+    }
+    return `<div class="banner on"><span>اشتراكك شغال: ${esc(planLabel(p))} حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}.</span><a class="inline" href="#/subscribe">إدارة الاشتراك</a></div>`;
+}
+
+// ---------- الصفحات ----------
 function home() {
-  return `
+    const readyCourses = courses.filter((c) => contentReady.includes(c.id));
+    const readyLessons = readyCourses.reduce((n, c) => n + (lessonContent[c.id] ? lessonContent[c.id].lessons.length : 0), 0);
+    return `
   <section class="head">
     <h1>كورسات Golden Union</h1>
-    <p class="fact">${count(courses.length, COURSE_WORD)} في ${count(sections.length, FIELD_WORD)}</p>
-    <p class="intro">كل كورسات الشركة في مكان واحد: من البرمجة والأمن السيبراني للغات والمواد الدراسية، ومن الصفر للاحتراف. أول درس في كل كورس مجاني.</p>
+    <p class="fact">${count(courses.length, COURSE_WORD)} في ${count(sections.length, FIELD_WORD)} · ${count(books.length, BOOK_WORD)} في المكتبة</p>
+    <p class="intro">كل كورسات الشركة في مكان واحد: من البرمجة والأمن السيبراني للغات والمواد الدراسية، ومن الصفر للاحتراف. أول درس في كل كورس مجاني، والمحتوى الكامل بيفتح بالاشتراك.</p>
+  </section>
+  ${planBanner()}
+  <section class="block">
+    <h2>ابدأ من هنا</h2>
+    <p class="para">مجال <b>البرمجة والتطوير</b> جاهز بالكامل: ${count(readyCourses.length, COURSE_WORD)} و${count(readyLessons, LESSON_WORD)} بشرح وتمارين وحل واختبار في كل درس. باقي المجالات بتتضاف بنفس الشكل.</p>
+    <div class="actions">
+      <a class="btn primary" href="#/s/dev">ابدأ مجال البرمجة</a>
+      <a class="btn" href="#/store">مكتبة الكتب</a>
+    </div>
   </section>
   <section class="block">
     <h2>المجالات</h2>
     <div class="grid">
       ${sections.map((s) => {
         const list = bySection(s.id);
+        const ready = list.some((c) => contentReady.includes(c.id));
         return `<a class="card" href="#/s/${s.id}">
           <span class="card-head"><span class="card-title">${esc(s.title)}</span><span class="card-count">${count(list.length, COURSE_WORD)}</span></span>
           <span class="card-blurb">${esc(s.blurb)}</span>
-          <span class="card-names">${list.map((c) => esc(c.title)).join(' · ')}</span>
+          ${ready ? '<span class="tag ready">محتوى كامل جاهز</span>' : '<span class="tag">المحتوى بيتضاف</span>'}
         </a>`;
       }).join('')}
     </div>
   </section>
   <section class="block">
+    <h2>الاشتراك</h2>
+    <div class="tiers-mini">
+      ${plans.map((p) => `<a class="tier-mini" href="#/subscribe"><b>${esc(p.name)}</b><span>${priceLine(planPrice(p))} / ${esc(p.period)}</span></a>`).join('')}
+    </div>
+  </section>
+  <section class="block">
     <h2>المعامل</h2>
     <ul class="bullets">${labs.map((l) => `<li><a class="inline" href="#/lab/${l.id}">${esc(l.title)}</a> · ${esc(l.summary)}</li>`).join('')}</ul>
-
+    <p class="note">المعامل مفتوحة للجميع دلوقتي: تمارين بتتحل في المتصفح من غير أي تنفيذ على جهازك.</p>
+  </section>
+  <section class="block">
     <h2>إزاي بيشتغل</h2>
     <ol class="steps">
       <li>تختار المجال، وبعده الكورس اللي يناسبك.</li>
       <li>تفتح الدرس المجاني وتشوف الأسلوب والمحتوى قبل أي دفع.</li>
-      <li>لو عايز تكمل، تبعت طلب اشتراك وبنفتحلك باقي دروس الكورس.</li>
+      <li>تشترك في باقة، وتفعّل الاشتراك بكود بيوصلك من الفريق.</li>
+      <li>كل دروس المجال بتفتح عندك على الجهاز.</li>
     </ol>
-    <p class="note">أول درس في كل كورس مفتوح بالكامل من غير اشتراك، عشان تجرّب قبل ما تقرر.</p>
   </section>
   <section class="block">
     <h2>المطوّر</h2>
     <p class="para">التطبيق ده من تطوير <a class="inline" href="#/developer">هاني إسكندر</a>، مؤسس الشركة.</p>
-  </section>
-  <p class="closing">النسخة الأولى، والكورسات والدروس بتتضاف أول بأول.</p>`;
+  </section>`;
 }
 
 function sectionPage(id) {
-  const section = sections.find((s) => s.id === id);
-  if (!section) return notFound();
-  const list = bySection(id);
-  return `
+    const section = sections.find((s) => s.id === id);
+    if (!section) return notFound();
+    const list = bySection(id);
+    const fieldBooks = booksOfField(id);
+    return `
   <section class="head">
     <h1>${esc(section.title)}</h1>
-    <p class="fact">${count(list.length, COURSE_WORD)}</p>
+    <p class="fact">${count(list.length, COURSE_WORD)}${fieldBooks.length ? ` · ${count(fieldBooks.length, BOOK_WORD)}` : ''}</p>
     <p class="intro">${esc(section.blurb)}</p>
   </section>
   <section class="block">
     <h2>الكورسات</h2>
     <div class="list">
-      ${list.map((c) => `<a class="course" href="#/c/${c.id}">
+      ${list.map((c) => {
+        const has = contentReady.includes(c.id);
+        return `<a class="course" href="#/c/${c.id}">
         <span class="course-title">${esc(c.title)}</span>
-        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span><span class="tag free">درس مجاني</span></span>
+        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span>${has ? '<span class="tag ready">محتوى كامل</span>' : '<span class="tag">المحتوى بيتضاف</span>'}<span class="tag free">درس مجاني</span></span>
         <span class="course-summary">${esc(c.summary)}</span>
-      </a>`).join('')}
+      </a>`;
+      }).join('')}
     </div>
   </section>
   ${labs.filter((l) => l.section === id).map((l) => `<a class="lab-entry" href="#/lab/${l.id}"><strong>${esc(l.title)}</strong><span>${esc(l.summary)}</span></a>`).join('')}
-  ${(books[id] || []).length ? `<h2>كتب المجال</h2><ul class="bullets">${books[id].map((b) => `<li><a class="inline" href="${b.file}" target="_blank" rel="noopener">${esc(b.title)}</a> · PDF</li>`).join('')}</ul>` : ''}
+  ${fieldBooks.length ? `<section class="block">
+    <h2>كتب المجال</h2>
+    <div class="bookgrid">${fieldBooks.map(bookCard).join('')}</div>
+    <a class="back" href="#/store">كل المكتبة</a>
+  </section>` : ''}
   <a class="back" href="#/">كل المجالات</a>`;
 }
 
+function bookCard(b) {
+    return `<a class="bookcard" href="#/book/${b.id}">
+      <span class="cover tone-${esc(b.tone)}"><span class="cover-field">${esc(sectionTitle(b.field))}</span><span class="cover-title">${esc(b.title)}</span><span class="cover-mark">GU</span></span>
+      <span class="bookcard-body">
+        <span class="bookcard-title">${esc(b.title)}</span>
+        <span class="bookcard-meta">${b.pages} صفحة · PDF</span>
+        ${priceLine(bookPrice(b))}
+      </span>
+    </a>`;
+}
+
 function coursePage(id) {
-  const course = courseById(id);
-  if (!course) return notFound();
-  const free = freeOf(course);
-  return `
+    const course = courseById(id);
+    if (!course) return notFound();
+    const content = lessonContent[course.id];
+    const done = doneOf(course.id);
+    const free = course.lessons.filter((l) => l.free).length;
+    const openCount = course.lessons.filter((l, i) => unlocked(course, i)).length;
+    return `
   <section class="head">
     <h1>${esc(course.title)}</h1>
-    <p class="fact">${count(course.lessons.length, LESSON_WORD)}</p>
+    <p class="fact">${count(course.lessons.length, LESSON_WORD)}${content ? ' · شرح كامل وتمارين' : ' · خطة الكورس'}</p>
     <p class="intro">${esc(course.summary)}</p>
   </section>
+  ${planBanner()}
   <section class="block">
     <h2>التفاصيل</h2>
     <dl class="facts">
       <div><dt>المجال</dt><dd>${esc(sectionTitle(course.section))}</dd></div>
       <div><dt>المستوى</dt><dd>${esc(course.level)}</dd></div>
-      <div><dt>الدروس المجانية</dt><dd>${free.length} من ${course.lessons.length}</dd></div>
+      <div><dt>الدروس المفتوحة</dt><dd>${openCount} من ${course.lessons.length}</dd></div>
+      <div><dt>خلصت</dt><dd>${done.length} من ${course.lessons.length}</dd></div>
       <div><dt>اللغة</dt><dd>عربي</dd></div>
     </dl>
   </section>
@@ -130,61 +330,337 @@ function coursePage(id) {
       <div class="stage">
         <p class="stage-label">${esc(stage)}</p>
         <ul class="lessons">
-          ${course.lessons.map((l, i) => l.stage !== stage ? '' : (l.free
-            ? `<li><a class="lesson" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span><span class="tag free">مجاني</span></a></li>`
-            : `<li><div class="lesson locked"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span><span class="tag">بالاشتراك</span></div></li>`)).join('')}
+          ${course.lessons.map((l, i) => l.stage !== stage ? '' : (unlocked(course, i)
+            ? `<li><a class="lesson" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span>${done.includes(i) ? '<span class="tag ready">خلصته</span>' : ''}${l.free ? '<span class="tag free">مجاني</span>' : '<span class="tag">مفتوح</span>'}</a></li>`
+            : `<li><a class="lesson locked" href="#/c/${course.id}/l/${i}"><span class="num">${i + 1}</span><span class="ltitle">${esc(l.title)}</span><span class="tag">بالاشتراك</span></a></li>`)).join('')}
         </ul>
       </div>`).join('')}
-    ${free.length ? `<p class="note">الدرس الأول مفتوح بالكامل. باقي الدروس بتفتح بعد الاشتراك في الكورس.</p>` : ''}
+    <p class="note">${free ? 'أول درس مفتوح بالكامل من غير اشتراك. ' : ''}${content ? 'كل درس فيه شرح وأمثلة وتمرين بحل واختبار قصير.' : 'المحتوى الكامل للكورس ده بيتضاف بنفس شكل مجال البرمجة.'}</p>
   </section>
   <section class="block">
     <h2>الخطوة الجاية</h2>
     <div class="actions">
-      ${free.length ? `<a class="btn primary" href="#/c/${course.id}/l/${course.lessons.indexOf(free[0])}">افتح الدرس المجاني</a>` : ''}
-      <a class="btn" href="#/subscribe">الاشتراك في الكورس</a>
+      ${unlocked(course, 0) ? `<a class="btn primary" href="#/c/${course.id}/l/0">ابدأ الدرس الأول</a>` : ''}
+      <a class="btn" href="#/subscribe">${planState() ? 'الباقات والتفعيل' : 'اشترك وافتح الكورس'}</a>
     </div>
   </section>
   <a class="back" href="#/s/${course.section}">كل كورسات ${esc(sectionTitle(course.section))}</a>`;
 }
 
 function lessonPage(courseId, index) {
-  const course = courseById(courseId);
-  if (!course) return notFound();
-  const lesson = course.lessons[index];
-  if (!lesson || !lesson.free) return notFound();
-  const t = lesson.teaser || { intro: '', points: [], note: '' };
-  return `
+    const course = courseById(courseId);
+    if (!course) return notFound();
+    const lesson = course.lessons[index];
+    if (!lesson) return notFound();
+    const content = (lessonContent[course.id] || { lessons: [] }).lessons[index];
+    const open = unlocked(course, index);
+    const done = doneOf(course.id).includes(index);
+    const meta = `درس ${index + 1} من ${course.lessons.length}${lesson.stage ? ` · ${esc(lesson.stage)}` : ''}${content && content.minutes ? ` · ${content.minutes} دقيقة` : ''}${lesson.free ? ' · مجاني' : open ? ' · مفتوح باشتراكك' : ''}`;
+
+    if (!open) {
+        return `
+  <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
+  <div class="lockbox">
+    <p class="lock-title">الدرس ده بيفتح بالاشتراك</p>
+    <p class="para">أول درس في الكورس مجاني بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
+    <div class="actions">
+      <a class="btn primary" href="#/subscribe">شوف الباقات</a>
+      <a class="btn" href="#/c/${course.id}/l/0">افتح الدرس المجاني</a>
+    </div>
+  </div>
+  <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
+    }
+
+    if (!content) {
+        const t = lesson.teaser || { intro: '', points: [], note: '' };
+        return `
   <section class="head">
     <h1>${esc(lesson.title)}</h1>
-    <p class="fact">درس ${index + 1} من ${course.lessons.length} · مجاني</p>
+    <p class="fact">${meta}</p>
     ${t.intro ? `<p class="intro">${esc(t.intro)}</p>` : ''}
   </section>
   <section class="block">
     <h2>هتتعلم في الدرس ده</h2>
     <ul class="bullets">${t.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
   </section>
-  <section class="block">
-    <h2>قبل ما تكمل</h2>
-    <p class="note">${t.note ? esc(t.note) + ' ' : ''}باقي دروس كورس ${esc(course.title)} بتفتح بعد الاشتراك، وبيوصلك المحتوى الكامل بعد تأكيد الدفع.</p>
+  <div class="note">الشرح الكامل للدرس ده بيتضاف بنفس شكل دروس مجال البرمجة. الدرس المجاني متاح دلوقتي كتعريف بالمحتوى.</div>
+  <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
+    }
+
+    const blocks = content.blocks.map((b) => `
+      <div class="lesson-block">
+        <h2>${esc(b.h)}</h2>
+        ${(b.p || []).map((p) => `<p class="para">${esc(p)}</p>`).join('')}
+        ${b.list ? `<ul class="bullets">${b.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>` : ''}
+        ${b.code ? `<div class="codebox"><pre><code>${esc(b.code)}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div>` : ''}
+        ${b.note ? `<p class="note">${esc(b.note)}</p>` : ''}
+      </div>`).join('');
+
+    const quiz = (content.quiz || []).map((q, qi) => `
+      <div class="quiz" data-qi="${qi}">
+        <p class="quiz-q">${esc(q.q)}</p>
+        <div class="opts">
+          ${q.o.map((o, oi) => `<button type="button" class="opt" data-q="${qi}" data-o="${oi}" data-a="${q.a}">${esc(o)}</button>`).join('')}
+        </div>
+        <p class="why" hidden>${esc(q.why)}</p>
+      </div>`).join('');
+
+    const prev = index > 0 ? `<a class="btn" href="#/c/${course.id}/l/${index - 1}">الدرس السابق</a>` : '';
+    const next = index + 1 < course.lessons.length
+        ? (unlocked(course, index + 1) ? `<a class="btn primary" href="#/c/${course.id}/l/${index + 1}">الدرس الجاي</a>` : `<a class="btn primary" href="#/subscribe">افتح باقي الدروس</a>`)
+        : '';
+
+    return `
+  <section class="head">
+    <h1>${esc(lesson.title)}</h1>
+    <p class="fact">${meta}</p>
   </section>
   <section class="block">
-    <h2>الخطوة الجاية</h2>
+    <h2>هتتعلم في الدرس ده</h2>
+    <ul class="bullets">${content.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
+  </section>
+  ${blocks}
+  ${content.practice ? `<div class="practice">
+    <h2>تمرين عملي</h2>
+    <p class="para">${esc(content.practice.task)}</p>
+    ${content.practice.steps ? `<ol class="steps">${content.practice.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+    <details><summary>شوف الحل</summary><div class="codebox"><pre><code>${esc(content.practice.solution || '')}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div></details>
+  </div>` : ''}
+  ${quiz ? `<section class="block"><h2>اختبر نفسك</h2>${quiz}</section>` : ''}
+  ${content.recap ? `<div class="recap"><h2>خلاصة الدرس</h2><ul class="bullets">${content.recap.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+  <section class="block">
     <div class="actions">
-      <a class="btn primary" href="#/subscribe">اشترك وافتح الكورس كله</a>
-      <a class="btn" href="#/c/${course.id}">ارجع للكورس</a>
+      <button type="button" class="btn ${done ? '' : 'primary'}" data-done="${course.id}:${index}">${done ? '✓ الدرس مكتمل (اضغط للتراجع)' : 'علّم الدرس كمكتمل'}</button>
+      ${prev}
+      ${next}
     </div>
   </section>
   <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
 }
 
+function storePage() {
+    const grouped = sections.map((s) => ({ s, list: booksOfField(s.id) })).filter((g) => g.list.length);
+    return `
+  <section class="head">
+    <h1>مكتبة Golden Union</h1>
+    <p class="fact">${count(books.length, BOOK_WORD)} · PDF · عربي</p>
+    <p class="intro">كتب الشركة في كل مجال: شرح عملي بأمثلة، ومكتوبة بنفس أسلوب الكورسات. الكتاب بيتسلّم كـ PDF بعد تأكيد الطلب.</p>
+  </section>
+  ${countryBar()}
+  <section class="block">
+    <h2>عرض المكتبة كاملة</h2>
+    <div class="bundlbox">
+      <div>
+        <p class="bundle-title">${esc(bundle.title)}</p>
+        <p class="para">${esc(bundle.blurb)}</p>
+        ${priceLine(bundlePrice())}
+      </div>
+      <a class="btn primary" href="#/checkout/b/${esc(bundle.id)}">اطلب المكتبة</a>
+    </div>
+  </section>
+  ${grouped.map((g) => `
+    <section class="block">
+      <h2>${esc(g.s.title)}</h2>
+      <div class="bookgrid">${g.list.map(bookCard).join('')}</div>
+    </section>`).join('')}
+  <p class="note">الأسعار بعملة بلدك (${esc(countryLabel())}). الدفع الإلكتروني في التطبيق لسه مش مفعّل: الطلب بيتبعت على واتساب والفريق بيبعت الكتاب بعد تأكيد الدفع.</p>`;
+}
+
+function bookPage(id) {
+    const b = bookById(id);
+    if (!b) return notFound();
+    return `
+  <section class="head">
+    <h1>${esc(b.title)}</h1>
+    <p class="fact">${esc(sectionTitle(b.field))} · ${b.pages} صفحة · PDF</p>
+  </section>
+  <div class="bookhead">
+    <span class="cover tone-${esc(b.tone)} big"><span class="cover-field">${esc(sectionTitle(b.field))}</span><span class="cover-title">${esc(b.title)}</span><span class="cover-mark">GU</span></span>
+    <div class="bookinfo">
+      <p class="para">${esc(b.blurb)}</p>
+      ${priceLine(bookPrice(b))}
+      <div class="actions"><a class="btn primary" href="#/checkout/b/${esc(b.id)}">اطلب الكتاب</a></div>
+    </div>
+  </div>
+  <section class="block">
+    <h2>التفاصيل</h2>
+    <dl class="facts">
+      <div><dt>المجال</dt><dd>${esc(sectionTitle(b.field))}</dd></div>
+      <div><dt>الصفحات</dt><dd>${b.pages}</dd></div>
+      <div><dt>الصيغة</dt><dd>PDF</dd></div>
+      <div><dt>اللغة</dt><dd>عربي</dd></div>
+      <div><dt>التسليم</dt><dd>واتساب بعد تأكيد الطلب</dd></div>
+    </dl>
+  </section>
+  <section class="block">
+    <h2>طريقة الشراء</h2>
+    <ol class="steps">
+      <li>تضغط «اطلب الكتاب» وتكتب اسمك ورقمك.</li>
+      <li>الطلب بيتبعت على واتساب الشركة برسالة جاهزة فيها اسم الكتاب والسعر.</li>
+      <li>الفريق بيأكد طريقة الدفع (فودافون كاش أو إنستاباي أو تحويل).</li>
+      <li>بعد تأكيد الدفع بيوصلك ملف الـ PDF على نفس الرقم.</li>
+    </ol>
+  </section>
+  <a class="back" href="#/store">كل المكتبة</a>`;
+}
+
+function plansPage() {
+    const p = planState();
+    return `
+  <section class="head">
+    <h1>باقات الاشتراك</h1>
+    <p class="fact">3 باقات · إلغاء في أي وقت</p>
+    <p class="intro">الاشتراك بيفتح كل دروس المجال (أو كل المجالات حسب الباقة). أول درس في كل كورس مجاني قبل أي دفع.</p>
+  </section>
+  ${countryBar()}
+  ${p ? `<div class="planstate">
+    <p class="planstate-title">اشتراكك الحالي: ${esc(planLabel(p))}</p>
+    <p class="para">فعّال حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}.</p>
+    <button type="button" class="btn" data-unplan>إزالة الاشتراك من الجهاز</button>
+  </div>` : ''}
+  <div class="tiers">
+    ${plans.map((t) => `
+      <div class="tier${t.badge ? ' featured' : ''}">
+        ${t.badge ? `<span class="badge">${esc(t.badge)}</span>` : ''}
+        <p class="tier-name">${esc(t.name)}</p>
+        <p class="tier-price">${priceLine(planPrice(t))}<span class="per">/ ${esc(t.period)}</span></p>
+        <p class="tier-tag">${esc(t.tagline)}</p>
+        <ul class="bullets">${t.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+        ${t.notIncluded.length ? `<p class="tier-missing">مش داخل: ${t.notIncluded.map((x) => esc(x)).join(' · ')}</p>` : ''}
+        <div class="actions"><a class="btn primary" href="#/checkout/p/${esc(t.id)}">اختار ${esc(t.name)}</a></div>
+      </div>`).join('')}
+  </div>
+  <section class="block">
+    <h2>فعّل اشتراكك بكود</h2>
+    <p class="para">بعد ما التحويل يتأكد، الفريق بيبعتلك كود تفعيل. اكتبه هنا وهيفتح الدروس على الجهاز ده. مفيش تفعيل ذاتي: الكود بييجي من الفريق بعد مراجعة الدفع.</p>
+    <form class="codeform" data-codeform>
+      <input type="text" name="code" placeholder="GU-P-ALL-20270101-XXXX" autocomplete="off" spellcheck="false" dir="ltr">
+      <button class="btn primary" type="submit">فعّل</button>
+    </form>
+    <p class="code-result" hidden></p>
+  </section>
+  <p class="note">${esc(checkoutNote)}</p>`;
+}
+
+function itemOf(kind, id) {
+    if (kind === 'p') {
+        const t = planById(id);
+        if (!t) return null;
+        return { title: t.name, amount: planPrice(t), sub: `اشتراك شهري · ${t.tagline}`, back: '#/subscribe' };
+    }
+    if (kind === 'b') {
+        if (id === bundle.id) return { title: bundle.title, amount: bundlePrice(), sub: `${bundle.count} كتاب PDF`, back: '#/store' };
+        const b = bookById(id);
+        if (!b) return null;
+        return { title: b.title, amount: bookPrice(b), sub: `كتاب PDF · ${b.pages} صفحة`, back: '#/store' };
+    }
+    return null;
+}
+
+function checkoutPage(kind, id) {
+    const item = itemOf(kind, id);
+    if (!item) return notFound();
+    return `
+  <section class="head">
+    <h1>إتمام الطلب</h1>
+    <p class="fact">${esc(item.sub)}</p>
+  </section>
+  <div class="checkout">
+    <div class="sumline"><span>${esc(item.title)}</span><b>${priceLine(item.amount)}</b></div>
+    <div class="sumline"><span>البلد</span><b>${esc(countryLabel())}</b></div>
+    <div class="sumline total"><span>الإجمالي</span><b>${priceLine(item.amount)}</b></div>
+  </div>
+  <section class="block">
+    <h2>بياناتك</h2>
+    <form class="orderform" data-buyerform>
+      <label>الاسم<input type="text" name="name" placeholder="اسمك" autocomplete="name" required></label>
+      <label>رقم الموبايل<input type="tel" name="phone" placeholder="01xxxxxxxxx" inputmode="tel" dir="ltr" required></label>
+      <p class="form-note">البيانات دي بتتبعت للفريق مع الطلب عشان يوصلك التفعيل. مش بتتخزن على السيرفر من التطبيق.</p>
+    </form>
+  </section>
+  <section class="block">
+    <div class="actions">
+      <button type="button" class="btn primary" data-topay="${esc(kind)}:${esc(id)}">كمّل للدفع</button>
+      <a class="btn" href="${item.back}">رجوع</a>
+    </div>
+    <p class="note">${esc(checkoutNote)}</p>
+  </section>`;
+}
+
+function payPage(kind, id) {
+    const item = itemOf(kind, id);
+    if (!item) return notFound();
+    const buyer = store.get('gu.buyer', { name: '', phone: '' });
+    return `
+  <section class="head">
+    <h1>الدفع</h1>
+    <p class="fact">${esc(item.title)} · ${esc(fmt(item.amount))}</p>
+    <p class="intro">حوّل المبلغ على واحد من الأرقام دي، وبعدها اكتب رقم عملية التحويل. الفريق بيراجع التحويل قبل ما يفتحلك الاشتراك.</p>
+  </section>
+  <div class="checkout">
+    <div class="sumline"><span>المطلوب تحويله</span><b>${priceLine(item.amount)}</b></div>
+    <div class="sumline"><span>العملة</span><b>${esc(currencies[currency()].name)}</b></div>
+  </div>
+  <section class="block">
+    <h2>حوّل على</h2>
+    ${payment.destinations.map((d) => `<div class="paydest">
+      <div class="paydest-top"><span class="paydest-name">${esc(d.label)}</span><span class="paydest-hint">${esc(d.hint)}</span></div>
+      <div class="paydest-row"><bdi class="paynum" dir="ltr">${esc(d.number)}</bdi><button type="button" class="btn copy-num" data-copynum="${esc(d.number)}">انسخ الرقم</button></div>
+    </div>`).join('')}
+    <p class="note">${esc(payment.confirmNote)}</p>
+  </section>
+  <section class="block">
+    <h2>تأكيد التحويل</h2>
+    <form class="orderform" data-payform>
+      <label>الاسم<input type="text" name="name" placeholder="اسمك" value="${esc(buyer.name || '')}" autocomplete="name"></label>
+      <label>رقم الموبايل<input type="tel" name="phone" placeholder="01xxxxxxxxx" value="${esc(buyer.phone || '')}" inputmode="tel" dir="ltr"></label>
+      <label>رقم عملية التحويل أو المرجع<input type="text" name="ref" placeholder="مثال: 784512369" dir="ltr" autocomplete="off"></label>
+      <p class="form-note">مفيش بيانات كروت في التطبيق، ومفيش أي مبلغ بيتحصّل أوتوماتيك.</p>
+    </form>
+    <p class="code-result" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn primary" data-sendorder="${esc(kind)}:${esc(id)}">أرسل الطلب للفريق</button>
+      <a class="btn" href="#/checkout/${esc(kind)}/${esc(id)}">رجوع</a>
+    </div>
+  </section>`;
+}
+
+function ordersPage() {
+    const list = store.get('gu.orders', []);
+    if (!list.length) {
+        return `
+  <section class="head"><h1>طلباتي</h1><p class="intro">مفيش طلبات على الجهاز ده.</p></section>
+  <div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div>`;
+    }
+    return `
+  <section class="head">
+    <h1>طلباتي</h1>
+    <p class="fact">${count(list.length, { one: 'طلب واحد', two: 'طلبين', few: 'طلبات', many: 'طلب' })}</p>
+    <p class="intro">الطلب بيفضل «قيد المراجعة» لحد ما الفريق يأكد التحويل ويبعتلك كود التفعيل. مفيش تفعيل تلقائي.</p>
+  </section>
+  <div class="list">
+    ${list.slice().reverse().map((o) => `<div class="ordercard">
+      <div class="ordercard-top"><b>${esc(o.title)}</b><span class="tag ${o.status === 'pending' ? '' : 'ready'}">${o.status === 'pending' ? 'قيد المراجعة' : 'مؤكد'}</span></div>
+      <p class="ordercard-meta">${esc(o.id)} · ${esc(o.amountText)} · ${esc(new Date(o.at).toLocaleDateString('ar-EG'))}</p>
+      <p class="ordercard-meta">مرجع التحويل: <bdi dir="ltr">${esc(o.ref || '—')}</bdi></p>
+      ${o.status === 'pending' ? `<div class="actions"><a class="btn" href="https://wa.me/201133149420?text=${encodeURIComponent('استفسار عن الطلب ' + o.id)}" target="_blank" rel="noopener">كلّم الفريق</a></div>` : ''}
+    </div>`).join('')}
+  </div>
+  <section class="block">
+    <h2>فعّل الاشتراك</h2>
+    <p class="para">لما يوصلك كود التفعيل من الفريق، اكتبه في صفحة الاشتراك.</p>
+    <div class="actions"><a class="btn primary" href="#/subscribe">صفحة الاشتراك</a></div>
+  </section>`;
+}
+
 function developerPage() {
-  const whatsapp = siteLinks.whatsapp.length
-    ? `<p class="para">واتساب: ${siteLinks.whatsapp.map((w) => `<a class="inline" href="${w.href}"><bdi>${esc(w.label)}</bdi></a>`).join(' · ')}</p>`
-    : '';
-  const phone = siteLinks.phone
-    ? `<p class="para">تليفون: <a class="inline" href="${siteLinks.phoneHref}"><bdi>${esc(siteLinks.phone)}</bdi></a></p>`
-    : '';
-  return `
+    const whatsapp = siteLinks.whatsapp.length
+        ? `<p class="para">واتساب: ${siteLinks.whatsapp.map((w) => `<a class="inline" href="${w.href}"><bdi>${esc(w.label)}</bdi></a>`).join(' · ')}</p>`
+        : '';
+    const phone = siteLinks.phone
+        ? `<p class="para">تليفون: <a class="inline" href="${siteLinks.phoneHref}"><bdi>${esc(siteLinks.phone)}</bdi></a></p>`
+        : '';
+    return `
   <section class="head">
     <h1>المهندس هاني وليد اسكندر</h1>
     <p class="fact">مطوّر التطبيق</p>
@@ -203,7 +679,6 @@ function developerPage() {
   <section class="block">
     <h2>عن المطوّر</h2>
     <p class="para">هاني وليد اسكندر هو مؤسس Golden Union Group، شركة برمجيات وأمن سيبراني. اسمه موجود على الكورسات كمدرّب، وهو اللي بيشرف على إنتاج المحتوى اللي بيتنشر في التطبيق.</p>
-    <p class="para">التطبيق ده اتطوّر عشان كل كورسات الشركة تبقى في مكان واحد يفتح من الموبايل، وكل كورس فيه درس مجاني يتجرّب قبل الاشتراك.</p>
   </section>
   <section class="block">
     <h2>المجالات اللي بيشرف عليها</h2>
@@ -221,75 +696,205 @@ function developerPage() {
   </section>`;
 }
 
-function subscribePage() {
-  return `
-  <section class="head">
-    <h1>الاشتراك في الكورسات</h1>
-    <p class="intro">الاشتراك بيتم بطلب من فريق الشركة، وبنفتحلك الكورس بعد تأكيد الدفع.</p>
-  </section>
-  <section class="block">
-    <h2>الخطوات</h2>
-    <ol class="steps">
-      <li>اختار الكورس من الكتالوج، وافتح الدرس المجاني الأول.</li>
-      <li>ابعت طلب الاشتراك لفريق الشركة واكتب اسم الكورس اللي عايزه.</li>
-      <li>هتعرف سعر الكورس وطريقة الدفع من الفريق قبل ما تدفع أي حاجة.</li>
-      <li>بعد تأكيد الدفع بنفتحلك باقي دروس الكورس كاملة.</li>
-    </ol>
-  </section>
-  <section class="block">
-    <h2>التواصل</h2>
-    <p class="note">طرق التواصل الرسمية للشركة هتتضاف في المكان ده.</p>
-    <div class="actions"><a class="btn" href="#/">ارجع للكتالوج</a></div>
-  </section>
-  <section class="block">
-    <h2>ملاحظة</h2>
-    <p class="note">الدروس الكاملة والمواد مش بتتسلّم غير بعد تأكيد التحويل.</p>
-  </section>`;
-}
-
 function notFound() {
-  return `<section class="head"><h1>الصفحة مش موجودة</h1><p class="intro">الرابط ده مش موجود في التطبيق.</p></section>
+    return `<section class="head"><h1>الصفحة مش موجودة</h1><p class="intro">الرابط ده مش موجود في التطبيق.</p></section>
   <a class="back" href="#/">ارجع للكتالوج</a>`;
 }
 
+// ---------- التفاعل ----------
+app.addEventListener('click', (e) => {
+    const country = e.target.closest('[data-country]');
+    if (country) {
+        state.country = country.dataset.country;
+        state.q = '';
+        store.set('gu.country', state.country);
+        render();
+        return;
+    }
+    const copy = e.target.closest('[data-copy]');
+    if (copy) {
+        const code = copy.closest('.codebox').querySelector('code');
+        const text = code ? code.textContent : '';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => { copy.textContent = 'اتنسخ'; setTimeout(() => { copy.textContent = 'نسخ'; }, 1500); }).catch(() => {});
+        }
+        return;
+    }
+    const opt = e.target.closest('.opt');
+    if (opt) {
+        const box = opt.closest('.quiz');
+        const answer = Number(opt.dataset.a);
+        const chosen = Number(opt.dataset.o);
+        box.querySelectorAll('.opt').forEach((b) => {
+            b.classList.remove('correct', 'wrong');
+            if (Number(b.dataset.o) === answer) b.classList.add('correct');
+        });
+        if (chosen !== answer) opt.classList.add('wrong');
+        const why = box.querySelector('.why');
+        if (why) why.hidden = false;
+        return;
+    }
+    const doneBtn = e.target.closest('[data-done]');
+    if (doneBtn) {
+        const [courseId, idx] = doneBtn.dataset.done.split(':');
+        toggleDone(courseId, Number(idx));
+        render();
+        return;
+    }
+    const unplan = e.target.closest('[data-unplan]');
+    if (unplan) {
+        store.del('gu.plan');
+        render();
+        return;
+    }
+    const topay = e.target.closest('[data-topay]');
+    if (topay) {
+        const [kind, id] = topay.dataset.topay.split(':');
+        const form = app.querySelector('[data-buyerform]');
+        if (form) {
+            const name = form.querySelector('[name=name]').value.trim();
+            const phone = form.querySelector('[name=phone]').value.trim();
+            if (!name || !phone) {
+                const note = form.querySelector('.form-note');
+                if (note) { note.textContent = 'اكتب الاسم ورقم الموبايل الأول عشان الطلب يوصل صح.'; note.style.color = '#a33a2a'; }
+                return;
+            }
+            store.set('gu.buyer', { name, phone });
+        }
+        location.hash = `#/pay/${kind}/${id}`;
+        return;
+    }
+    const copynum = e.target.closest('[data-copynum]');
+    if (copynum) {
+        const num = copynum.dataset.copynum;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(num).then(() => {
+                copynum.textContent = 'اتنسخ';
+                setTimeout(() => { copynum.textContent = 'انسخ الرقم'; }, 1600);
+            }).catch(() => {});
+        }
+        return;
+    }
+    const sendorder = e.target.closest('[data-sendorder]');
+    if (sendorder) {
+        const [kind, id] = sendorder.dataset.sendorder.split(':');
+        const item = itemOf(kind, id);
+        const form = app.querySelector('[data-payform]');
+        const result = app.querySelector('.code-result');
+        if (!item || !form) return;
+        const name = form.querySelector('[name=name]').value.trim();
+        const phone = form.querySelector('[name=phone]').value.trim();
+        const ref = form.querySelector('[name=ref]').value.trim();
+        if (!name || !phone || !ref) {
+            result.hidden = false;
+            result.className = 'code-result bad';
+            result.textContent = 'اكتب الاسم والموبايل ورقم عملية التحويل قبل الإرسال.';
+            return;
+        }
+        const orderId = 'GU-ORD-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+        const amountText = fmt(item.amount);
+        const orders = store.get('gu.orders', []);
+        orders.push({ id: orderId, title: item.title, amountText, ref, name, phone, at: new Date().toISOString(), status: 'pending', kind, itemId: id });
+        store.set('gu.orders', orders);
+        store.set('gu.buyer', { name, phone });
+        const lines = [
+            `طلب جديد — ${orderId}`,
+            `• الطلب: ${item.title}`,
+            `• السعر: ${amountText}`,
+            `• البلد: ${countryLabel()}`,
+            `• الاسم: ${name}`,
+            `• الموبايل: ${phone}`,
+            `• مرجع التحويل: ${ref}`,
+            `• الحالة: قيد المراجعة`
+        ].join('\n');
+        window.open(`https://wa.me/201133149420?text=${encodeURIComponent(lines)}`, '_blank', 'noopener');
+        result.hidden = false;
+        result.className = 'code-result good';
+        result.textContent = 'اتسجل الطلب. الفريق بيراجع التحويل وبيبعتلك كود التفعيل.';
+        setTimeout(() => { location.hash = '#/orders'; }, 900);
+        return;
+    }
+});
+
+app.addEventListener('input', (e) => {
+    if (e.target.id !== 'countrySearch') return;
+    state.q = e.target.value;
+    const ul = app.querySelector('.countrylist');
+    if (ul) ul.innerHTML = countryListHtml();
+});
+
+app.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-codeform]');
+    if (!form) return;
+    e.preventDefault();
+    const result = form.parentElement.querySelector('.code-result');
+    const input = form.querySelector('input[name=code]');
+    const parsed = parseCode(input.value);
+    if (!parsed.ok) {
+        result.hidden = false;
+        result.className = 'code-result bad';
+        result.textContent = parsed.reason;
+        return;
+    }
+    store.set('gu.plan', parsed.plan);
+    result.hidden = false;
+    result.className = 'code-result good';
+    result.textContent = 'تم التفعيل. الدروس اتفتحت على الجهاز ده.';
+    setTimeout(render, 900);
+});
+
 function render() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  let html;
-  let tab = 'home';
-  if (parts.length === 0) {
-    html = home();
-  } else if (parts[0] === 'developer') {
-    html = developerPage(); tab = 'developer';
-  } else if (parts[0] === 'subscribe') {
-    html = subscribePage(); tab = 'subscribe';
-  } else if (parts[0] === 'lab' && parts[1]) {
-    const lab = labById(parts[1]);
-    html = lab ? renderLab(lab.id) : notFound();
-  } else if (parts[0] === 's' && parts[1]) {
-    html = sectionPage(parts[1]);
-  } else if (parts[0] === 'c' && parts[1] && parts[2] === 'l' && parts[3] !== undefined) {
-    html = lessonPage(parts[1], Number(parts[3]));
-  } else if (parts[0] === 'c' && parts[1]) {
-    html = coursePage(parts[1]);
-  } else {
-    html = notFound();
-  }
-  app.innerHTML = html;
-  document.querySelectorAll('.tabbar a').forEach((a) => {
-    const on = a.dataset.tab === tab;
-    a.classList.toggle('active', on);
-    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
-  window.scrollTo(0, 0);
-  if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
-  document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
+    const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    let html;
+    let tab = 'home';
+    if (parts.length === 0) {
+        html = home();
+    } else if (parts[0] === 'developer') {
+        html = developerPage(); tab = 'developer';
+    } else if (parts[0] === 'subscribe') {
+        html = plansPage(); tab = 'subscribe';
+    } else if (parts[0] === 'pay' && parts[1] && parts[2]) {
+        html = payPage(parts[1], parts[2]); tab = parts[1] === 'p' ? 'subscribe' : 'store';
+    } else if (parts[0] === 'orders') {
+        html = ordersPage(); tab = 'subscribe';
+    } else if (parts[0] === 'country') {
+        html = countryPage();
+    } else if (parts[0] === 'store') {
+        html = storePage(); tab = 'store';
+    } else if (parts[0] === 'book' && parts[1]) {
+        html = bookPage(parts[1]); tab = 'store';
+    } else if (parts[0] === 'checkout' && parts[1] && parts[2]) {
+        html = checkoutPage(parts[1], parts[2]); tab = parts[1] === 'p' ? 'subscribe' : 'store';
+    } else if (parts[0] === 'lab' && parts[1]) {
+        const lab = labById(parts[1]);
+        html = lab ? renderLab(lab.id) : notFound();
+    } else if (parts[0] === 's' && parts[1]) {
+        html = sectionPage(parts[1]);
+    } else if (parts[0] === 'c' && parts[1] && parts[2] === 'l' && parts[3] !== undefined) {
+        html = lessonPage(parts[1], Number(parts[3]));
+    } else if (parts[0] === 'c' && parts[1]) {
+        html = coursePage(parts[1]);
+    } else {
+        html = notFound();
+    }
+    app.innerHTML = html;
+    document.querySelectorAll('.tabbar a').forEach((a) => {
+        const on = a.dataset.tab === tab;
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    const chip = document.getElementById('countryChip');
+    if (chip) chip.innerHTML = `<span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].short)}</span>`;
+    window.scrollTo(0, 0);
+    if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
+    document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
 }
 
 window.addEventListener('hashchange', render);
 render();
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
 }

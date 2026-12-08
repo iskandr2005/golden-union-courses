@@ -161,7 +161,7 @@ main {
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: saturate(1.2) blur(8px);
   border-top: 1px solid var(--hair);
@@ -171,10 +171,11 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 56px;
-  font-size: 13px;
+  min-height: 54px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ink2);
+  white-space: nowrap;
 }
 .tabbar a.active { color: var(--teal); box-shadow: inset 0 2px 0 var(--teal); }
 
@@ -361,3 +362,189 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
   resize: vertical;
   color: var(--ink);
 }
+
+/* ===== v2: البلد والعملة ===== */
+.appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.countrychip {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 6px 12px;
+  border: 1px solid var(--hair); border-radius: 999px;
+  background: #fff; color: var(--ink);
+  font-size: 13px; font-weight: 600; text-decoration: none;
+  white-space: nowrap;
+}
+.countrychip .chip-cur { color: var(--ink2); font-weight: 500; font-size: 12px; }
+.countrybar { margin: 14px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.countrybar-note { margin: 0; font-size: 12.5px; color: var(--ink2); line-height: 1.7; flex: 1 1 200px; }
+.searchrow { margin: 16px 0 8px; }
+.searchrow input {
+  width: 100%; padding: 12px 14px; font: inherit; font-size: 15px;
+  border: 1px solid var(--hair); border-radius: 12px; background: #fff; color: var(--ink);
+}
+.countrylist { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; }
+.countrylist li { border-bottom: 1px solid var(--hair); }
+.countrylist li:last-child { border-bottom: none; }
+.countryrow {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; background: #fff; border: 0; font: inherit; font-size: 15px;
+  color: var(--ink); text-align: start; cursor: pointer; min-height: 52px;
+}
+.countryrow.on { background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+.countryrow .cflag { font-size: 18px; }
+.countryrow .cname { flex: 1; }
+.countryrow .cen { font-size: 12px; color: var(--ink2); }
+.countrymore { padding: 12px 14px; font-size: 13px; color: var(--ink2); background: var(--sand); }
+
+/* ===== الأسعار ===== */
+.price { display: inline-block; font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+.price-alt { display: inline-block; font-size: 12px; color: var(--ink2); margin-inline-start: 8px; }
+
+/* ===== الباقات ===== */
+.tiers { display: grid; gap: 14px; margin-top: 18px; }
+.tier { position: relative; border: 1px solid var(--hair); border-radius: var(--radius); padding: 18px 16px; background: #fff; }
+.tier.featured { border-color: var(--teal); box-shadow: 0 6px 22px rgba(31,111,96,0.10); }
+.badge {
+  position: absolute; inset-block-start: -11px; inset-inline-start: 16px;
+  background: var(--teal); color: #fff; font-size: 11.5px; font-weight: 600;
+  padding: 3px 10px; border-radius: 999px;
+}
+.tier-name { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
+.tier-price { margin: 0 0 6px; display: flex; align-items: baseline; gap: 6px; }
+.tier-price .per { font-size: 13px; color: var(--ink2); font-weight: 500; }
+.tier-tag { margin: 0 0 10px; font-size: 13.5px; color: var(--ink2); line-height: 1.7; }
+.tier .bullets li { font-size: 14px; line-height: 1.9; }
+.tier-missing { margin: 10px 0 0; font-size: 12.5px; color: var(--ink2); }
+.tier .actions { margin-top: 14px; }
+.tier .btn { flex: 1; justify-content: center; }
+.tiers-mini { display: grid; gap: 10px; }
+.tier-mini {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; border: 1px solid var(--hair); border-radius: 14px;
+  background: #fff; color: var(--ink); text-decoration: none; font-size: 14px;
+}
+.tier-mini b { font-weight: 600; }
+.tier-mini .price { font-size: 17px; }
+
+/* ===== المكتبة ===== */
+.bookgrid { display: grid; gap: 12px; }
+.bookcard {
+  display: flex; gap: 14px; align-items: stretch;
+  padding: 12px; border: 1px solid var(--hair); border-radius: 14px;
+  background: #fff; color: var(--ink); text-decoration: none;
+}
+.bookcard-body { display: flex; flex-direction: column; gap: 6px; flex: 1; justify-content: center; }
+.bookcard-title { font-size: 15px; font-weight: 600; line-height: 1.5; }
+.bookcard-meta { font-size: 12px; color: var(--ink2); }
+.cover {
+  position: relative; flex: 0 0 84px; width: 84px; min-height: 118px;
+  border-radius: 8px; padding: 10px 8px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  color: #fff; overflow: hidden;
+}
+.cover.big { flex: 0 0 132px; width: 132px; min-height: 186px; padding: 14px 12px; }
+.cover-field { font-size: 9.5px; opacity: 0.85; line-height: 1.3; }
+.cover.big .cover-field { font-size: 11px; }
+.cover-title { font-size: 11px; font-weight: 700; line-height: 1.45; }
+.cover.big .cover-title { font-size: 14px; }
+.cover-mark { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
+.tone-cyber { background: linear-gradient(160deg, #0e3b3a 0%, #17493f 55%, #2a6f5c 100%); }
+.tone-dev { background: linear-gradient(160deg, #1d2b4a 0%, #274268 55%, #35618f 100%); }
+.tone-net { background: linear-gradient(160deg, #2b2f36 0%, #40474f 55%, #5b6570 100%); }
+.tone-design { background: linear-gradient(160deg, #4a2440 0%, #6c3257 55%, #8f4a6f 100%); }
+.tone-marketing { background: linear-gradient(160deg, #5a3418 0%, #7d4a20 55%, #a2682f 100%); }
+.bookhead { display: flex; gap: 16px; margin: 18px 0 6px; align-items: flex-start; }
+.bookinfo { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.bundlbox {
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+  border: 1px dashed var(--teal); border-radius: var(--radius); padding: 16px; background: var(--teal-soft);
+}
+.bundle-title { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+
+/* ===== الدرس ===== */
+.lesson-block { padding: 18px 0 4px; border-top: 1px solid var(--hair); }
+.lesson-block:first-of-type { border-top: none; padding-top: 6px; }
+.lesson-block h2 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.codebox { position: relative; margin: 12px 0 4px; }
+.codebox pre {
+  margin: 0; padding: 14px; border-radius: 12px; background: #10201e; color: #e8f1ee;
+  overflow-x: auto; direction: ltr; text-align: left;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.7;
+}
+.copy {
+  position: absolute; inset-block-start: 8px; inset-inline-end: 8px;
+  background: rgba(255,255,255,0.14); color: #fff; border: 0; border-radius: 8px;
+  padding: 5px 10px; font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.practice { margin: 18px 0; padding: 16px; border-radius: var(--radius); background: var(--sand); border: 1px solid #ece5e0; }
+.practice h2 { margin: 0 0 8px; font-size: 16px; }
+.practice details { margin-top: 10px; }
+.practice summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--teal); min-height: 32px; display: flex; align-items: center; }
+.recap { margin: 18px 0; padding: 16px; border-radius: var(--radius); background: var(--teal-soft); }
+.recap h2 { margin: 0 0 8px; font-size: 16px; }
+.quiz { padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.quiz:last-child { border-bottom: none; }
+.quiz-q { margin: 0 0 10px; font-size: 15px; font-weight: 600; line-height: 1.7; }
+.opts { display: grid; gap: 8px; }
+.opt {
+  padding: 12px 14px; border: 1px solid var(--hair); border-radius: 12px; background: #fff;
+  font: inherit; font-size: 14px; color: var(--ink); text-align: start; cursor: pointer; min-height: 46px;
+}
+.opt.correct { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); font-weight: 600; }
+.opt.wrong { border-color: #a33a2a; color: #a33a2a; }
+.why { margin: 10px 0 0; font-size: 13px; color: var(--ink2); line-height: 1.75; }
+.lockbox { margin: 18px 0; padding: 18px; border: 1px solid var(--hair); border-radius: var(--radius); background: #fff; }
+.lock-title { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+
+/* ===== الاشتراك والدفع ===== */
+.planstate { margin: 16px 0; padding: 16px; border-radius: var(--radius); background: var(--teal-soft); }
+.planstate-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--teal); }
+.codeform { display: flex; gap: 10px; margin-top: 12px; }
+.codeform input {
+  flex: 1; padding: 12px 14px; font: inherit; font-size: 14px;
+  border: 1px solid var(--hair); border-radius: 12px; background: #fff; color: var(--ink);
+}
+.code-result { margin: 12px 0 0; font-size: 13.5px; line-height: 1.7; }
+.code-result.good { color: var(--teal); }
+.code-result.bad { color: #a33a2a; }
+.checkout { margin: 18px 0; border: 1px solid var(--hair); border-radius: var(--radius); overflow: hidden; }
+.sumline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--hair); font-size: 14px; }
+.sumline:last-child { border-bottom: none; }
+.sumline.total { background: var(--sand); font-weight: 700; }
+.sumline.total .price { font-size: 22px; }
+.warn { margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: #fdf3e6; border: 1px solid #f2dfc4; font-size: 13.5px; line-height: 1.75; color: #6b4a1f; }
+.orderform { display: grid; gap: 12px; }
+.orderform label { display: grid; gap: 6px; font-size: 13px; color: var(--ink2); }
+.orderform input {
+  padding: 12px 14px; font: inherit; font-size: 15px;
+  border: 1px solid var(--hair); border-radius: 12px; background: #fff; color: var(--ink);
+}
+.form-note { margin: 0; font-size: 12px; color: var(--ink2); line-height: 1.7; }
+.banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between;
+  margin: 14px 0 0; padding: 12px 14px; border-radius: 12px;
+  background: var(--sand); font-size: 13px; color: var(--ink); line-height: 1.7;
+}
+.banner.on { background: var(--teal-soft); }
+.tag.ready { color: var(--teal); border-color: var(--teal); font-weight: 600; }
+
+@media (min-width: 640px) {
+  .tiers { grid-template-columns: repeat(3, 1fr); }
+  .bookgrid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ===== الدفع اليدوي ===== */
+.paydest { border: 1px solid var(--hair); border-radius: 14px; padding: 14px; margin-bottom: 10px; background: #fff; }
+.paydest-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.paydest-name { font-weight: 700; font-size: 15px; }
+.paydest-hint { font-size: 12px; color: var(--ink2); }
+.paydest-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.paynum { font-size: 19px; font-weight: 700; letter-spacing: 0.03em; }
+.copy-num { padding: 8px 12px; font-size: 13px; min-height: 40px; }
+.ordercard { border: 1px solid var(--hair); border-radius: 14px; padding: 14px; }
+.ordercard-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; }
+.ordercard-meta { margin: 6px 0 0; font-size: 12.5px; color: var(--ink2); }
+.ordercard .actions { margin-top: 10px; }
+
+.countrychip { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }
+.countrychip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.countrychip .chip-cur { display: none; }
