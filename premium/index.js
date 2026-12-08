@@ -51,6 +51,27 @@ export function loadLevel(field, levelId) {
     return p;
 }
 
+
+const bankCache = new Map();
+const bankLoading = new Map();
+
+export function getBank(field, levelId) {
+    const k = levelKey(field, levelId);
+    return bankCache.has(k) ? bankCache.get(k) : null;
+}
+
+// بنك الأسئلة اختياري: لو مفيش ملف bank-<level>.js بنرجع مصفوفة فاضية.
+export function loadBank(field, levelId) {
+    const k = levelKey(field, levelId);
+    if (bankCache.has(k)) return Promise.resolve(bankCache.get(k));
+    if (bankLoading.has(k)) return bankLoading.get(k);
+    const p = import(`./${field}/bank-${levelId}.js`)
+        .then((m) => { const b = (m && m.bank) || []; bankCache.set(k, b); return b; })
+        .catch(() => { bankCache.set(k, []); return []; });
+    bankLoading.set(k, p);
+    return p;
+}
+
 export function loadTrack(field) {
     return Promise.all(LEVELS.map((l) => loadLevel(field, l.id)));
 }

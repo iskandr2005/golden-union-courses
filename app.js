@@ -5,7 +5,7 @@ import { plans, planById, markets, marketOf, currencies, payment, checkoutNote }
 import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
 import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, isLoaded, fieldMeta } from './tracks.js';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js';
 import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 
@@ -1078,7 +1078,7 @@ function blockHtml(b) {
     if (b.type === 'text') return `<p class="para">${esc(b.text)}</p>`;
     if (b.type === 'note') return `<p class="note">${esc(b.text)}</p>`;
     if (b.type === 'list') return `<ul class="bullets">${(b.items || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
-    if (b.type === 'code') return `<div class="codebox"><button class="copy" type="button" data-copy>نسخ</button><pre dir="ltr"><code>${esc(b.code)}</code></pre></div>`;
+    if (b.type === 'code') return `<div class="codebox"><button class="copy" type="button" data-copy>نسخ</button><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre></div>`;
     return '';
 }
 
@@ -1123,7 +1123,7 @@ function trackLessonPage(field, unitId, lessonId) {
     <div class="exercise">
       <p class="para">${esc(lesson.exercise.task)}</p>
       ${lesson.exercise.hint ? `<p class="note">تلميح: ${esc(lesson.exercise.hint)}</p>` : ''}
-      ${lesson.exercise.solution ? `<details class="sol"><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code>${esc(lesson.exercise.solution)}</code></pre></div></details>` : ''}
+      ${lesson.exercise.solution ? `<details class="sol"><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(lesson.exercise.solution)}</code></pre></div></details>` : ''}
     </div>
   </section>` : ''}
   <section class="block">
@@ -1138,12 +1138,62 @@ function trackLessonPage(field, unitId, lessonId) {
 
 let examRun = null;
 
+function shuffle(list) {
+    const b = list.slice();
+    for (let i = b.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const x = b[i]; b[i] = b[j]; b[j] = x;
+    }
+    return b;
+}
+
+const AXIS_AR = { basics: 'الأساسيات', logic: 'المنطق', page: 'الصفحة', data: 'البيانات', states: 'الحالات', tools: 'الأدوات', mixed: 'أسئلة مركّبة' };
+const axisLabel = (a) => AXIS_AR[a] || a;
+
+// ورقة الامتحان: من بنك الأسئلة لو موجود، وإلا من أسئلة الوحدة المكتوبة.
+// كل محاولة بتسحب ورقة جديدة، ومفيش سؤال بيتكرر جوه المحاولة الواحدة.
+function drawPaper(unit, embedded, pool) {
+    const exam = unit.exam || {};
+    const isAssessment = !unit.lessons || unit.lessons.length === 0;
+    const axes = Array.isArray(exam.axis) ? exam.axis : exam.axis ? [exam.axis] : [];
+    if (pool && pool.length) {
+        if (exam.blueprint) {
+            const picked = [];
+            Object.keys(exam.blueprint).forEach((ax) => {
+                picked.push.apply(picked, shuffle(pool.filter((q) => q.axis === ax)).slice(0, exam.blueprint[ax]));
+            });
+            if (picked.length) return shuffle(picked);
+        }
+        if (axes.length) {
+            const fromAxes = shuffle(pool.filter((q) => axes.indexOf(q.axis) >= 0));
+            if (fromAxes.length) return fromAxes.slice(0, Math.min(exam.draw || embedded.length || 12, fromAxes.length));
+        }
+        if (isAssessment) {
+            const total = Math.min(exam.draw || embedded.length || 40, pool.length);
+            const mixed = pool.filter((q) => q.axis === 'mixed');
+            const mixedCount = Math.min(mixed.length, Math.round(total * 0.25));
+            const others = Array.from(new Set(pool.map((q) => q.axis).filter((a) => a && a !== 'mixed')));
+            const picked = shuffle(mixed).slice(0, mixedCount);
+            let left = total - mixedCount;
+            const per = others.length ? Math.floor(left / others.length) : 0;
+            others.forEach((ax, i) => {
+                const k = i === others.length - 1 ? left : Math.min(per, left);
+                picked.push.apply(picked, shuffle(pool.filter((q) => q.axis === ax)).slice(0, k));
+                left -= k;
+            });
+            if (picked.length) return shuffle(picked);
+        }
+    }
+    return shuffle(embedded).slice(0, exam.draw || Math.min(embedded.length, 12));
+}
+
 function examPage(field, unitId) {
     const t = trackOf(field);
     const found = t ? findUnit(t, unitId) : null;
     if (!found) return notFound();
-    const { unit } = found;
-    const bank = (unit.exam && unit.exam.questions) || [];
+    const { level, unit } = found;
+    const embedded = (unit.exam && unit.exam.questions) || [];
+    const bank = drawPaper(unit, embedded, getBank(field, level.id) || []);
     if (!bank.length) {
         return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">أسئلة الوحدة دي بتتضاف مع محتواها.</p></section><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
     }
@@ -1155,7 +1205,7 @@ function examPage(field, unitId) {
         return examReview(field, unit, examRun);
     }
     if (!examRun || examRun.field !== field || examRun.unitId !== unitId || examRun.done) {
-        const picked = bank.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(bank.length, 12));
+        const picked = bank.slice(); // الورقة جاهزة من drawPaper: مسحوبة ومخلوطة
         examRun = { field, unitId, pass, questions: picked, answers: picked.map(() => null), done: false };
     }
     const run = examRun;
@@ -1178,13 +1228,28 @@ function examPage(field, unitId) {
 function examReview(field, unit, run) {
     const correct = run.questions.filter((q, i) => run.answers[i] === q.answer).length;
     const score = Math.round((correct / run.questions.length) * 100);
-    const passed = score >= run.pass;
+    const floor = (unit.exam && unit.exam.minPerAxis) || 0;
+    const axes = Array.from(new Set(run.questions.map((q) => q.axis).filter(Boolean)));
+    const axisRows = axes.map((ax) => {
+        const items = run.questions.map((q, i) => ({ q, i })).filter((x) => x.q.axis === ax);
+        const ok = items.filter((x) => run.answers[x.i] === x.q.answer).length;
+        const pct = Math.round((ok / items.length) * 100);
+        return { ax, ok, total: items.length, pct, below: floor ? pct < Math.round(floor * 100) : false };
+    });
+    const weak = axisRows.filter((r) => r.below);
+    const passed = score >= run.pass && weak.length === 0;
     return `
   <section class="head">
     <h1>${passed ? 'عدّيت الامتحان' : 'الامتحان محتاج محاولة تانية'}</h1>
     <p class="fact">${score}% · ${correct} من ${run.questions.length} صح · النجاح من ${run.pass}%</p>
-    <p class="intro">${passed ? 'الوحدة دي خلصت. اللي بعدها اتفتح في المسار.' : 'راجع الأسئلة تحت، وبعدها أعد المحاولة بأسئلة مخلوطة.'}</p>
+    <p class="intro">${passed ? 'الوحدة دي خلصت. اللي بعدها اتفتح في المسار.' : weak.length ? `عدّيت الحد العام، بس محتاج ٦٠٪ على الأقل في كل محور. ضعيف عندك: ${weak.map((r) => esc(axisLabel(r.ax))).join('، ')}.` : 'راجع الأسئلة تحت، وبعدها أعد المحاولة بورقة جديدة.'}</p>
   </section>
+  ${axisRows.length > 1 ? `<section class="block">
+    <h2>نتيجتك في كل محور</h2>
+    <dl class="facts">
+      ${axisRows.map((r) => `<div><dt>${esc(axisLabel(r.ax))}</dt><dd>${r.ok} من ${r.total} · ${r.pct}%${r.below ? ' · أقل من الحد' : ''}</dd></div>`).join('')}
+    </dl>
+  </section>` : ''}
   <section class="block">
     <h2>مراجعة الأسئلة</h2>
     <ol class="review">
@@ -1543,6 +1608,15 @@ function render() {
         app.innerHTML = `<section class="head"><h1>بنجهز المسار…</h1><p class="intro">ثانية واحدة.</p></section>`;
         loadTrack(parts[1]).then(render);
         return;
+    }
+    if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[4] === 'exam') {
+        const tr = trackOf(parts[1]);
+        const fu = tr ? findUnit(tr, parts[3]) : null;
+        if (fu && getBank(parts[1], fu.level.id) === null) {
+            app.innerHTML = `<section class="head"><h1>بنجهز الامتحان…</h1><p class="intro">ثانية واحدة.</p></section>`;
+            loadBank(parts[1], fu.level.id).then(render);
+            return;
+        }
     }
     let html;
     let tab = 'home';
