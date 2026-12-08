@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // قواعد Firestore لمشروع golden-union-courses.
-// الفكرة: كل واحد بيقرا ويكتب ملفه هو بس، والأدمن بيقرا كل الملفات.
-// أي حاجة تانية مرفوضة، ومفيش قراءة عامة لأي مجموعة.
+// البوابة: الحساب لازم يكون معاه بلد محفوظ، والقواعد بترفض أي كتابة من غير بلد.
+// ده اللي بيخلي البوابة حقيقية، مش مجرد شاشة في الواجهة.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -11,18 +11,25 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // الأدمن: claim على الحساب نفسه، بتتحط من بره التطبيق (Admin SDK محليًا)،
-    // والقواعد بتقراها من التوكن على السيرفر. مفيش أي فلاج في الكلاينت بيأثر هنا.
     function isAdmin() {
       return signedIn() && request.auth.token.admin == true;
     }
 
-    // أي محاولة لكتابة دور المستخدم من الكلاينت مرفوضة.
     function noRoleWrite() {
       return !request.resource.data.keys().hasAny(['role', 'roles', 'admin', 'isAdmin']);
     }
 
-    // ملف المتعلم: بياناته وتقدمه.
+    function profileFields() {
+      return ['email', 'name', 'lang', 'createdAt', 'lastSeenAt',
+              'field', 'progress', 'plan', 'license', 'country', 'countrySetAt'];
+    }
+
+    function hasCountry() {
+      return request.resource.data.keys().hasAny(['country'])
+        && request.resource.data.country is string
+        && request.resource.data.country.size() == 2;
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
 
@@ -30,30 +37,26 @@ service cloud.firestore {
         && request.auth.uid == uid
         && request.resource.data.email == request.auth.token.email
         && noRoleWrite()
-        && request.resource.data.keys().hasOnly([
-             'email', 'name', 'lang', 'createdAt', 'lastSeenAt',
-             'field', 'progress', 'plan', 'license'
-           ]);
+        && request.resource.data.keys().hasOnly(profileFields())
+        && hasCountry();
 
       allow update: if signedIn()
         && request.auth.uid == uid
         && request.resource.data.email == resource.data.email
         && noRoleWrite()
-        && request.resource.data.keys().hasOnly([
-             'email', 'name', 'lang', 'createdAt', 'lastSeenAt',
-             'field', 'progress', 'plan', 'license'
-           ]);
+        && request.resource.data.keys().hasOnly(profileFields())
+        && hasCountry()
+        && (resource.data.get('country', '') == ''
+            || request.resource.data.country == resource.data.country);
 
-      // مفيش حذف من التطبيق. الحذف بيتم من الكونسول أو بطلب من صاحب الحساب.
       allow delete: if false;
 
-      // محاولات الامتحانات: سجل لكل محاولة.
       match /attempts/{attemptId} {
         allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
         allow create: if signedIn()
           && request.auth.uid == uid
           && noRoleWrite()
-        && request.resource.data.keys().hasOnly(['unitId', 'field', 'level', 'score', 'passed', 'at'])
+          && request.resource.data.keys().hasOnly(['unitId', 'field', 'level', 'score', 'passed', 'at'])
           && request.resource.data.score is number
           && request.resource.data.score >= 0
           && request.resource.data.score <= 100;
@@ -61,7 +64,6 @@ service cloud.firestore {
       }
     }
 
-    // أي مسار تاني: مرفوض.
     match /{document=**} {
       allow read, write: if false;
     }

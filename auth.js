@@ -106,6 +106,10 @@ export function progressSummary(map) {
     return { lessons, exams };
 }
 
+// البلد بيتحفظ في أول كتابة للملف نفسه، عشان القواعد ترفض أي ملف من غير بلد.
+let pendingCountry = null;
+export const setPendingCountry = (c) => { pendingCountry = c || null; };
+
 export const pendingSync = () => {
     try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; }
 };
@@ -148,6 +152,10 @@ export async function syncProgress() {
         createdAt: existed ? ((remote && remote.createdAt) || now) : now,
         progress: merged
     };
+    if (pendingCountry) {
+        payload.country = pendingCountry;
+        payload.countrySetAt = now;
+    }
     // لو الملف فيه تاريخ إنشاء من السيرفر بنجيبه من الدوك نفسه
     if (existed) {
         try {
@@ -181,12 +189,14 @@ function friendly(e) {
     return 'auth.generic';
 }
 
-export async function signUp(email, password, name) {
+export async function signUp(email, password, name, country) {
     const { authMod } = await initAuth();
     try {
         const cred = await authMod.createUserWithEmailAndPassword(authRef, email, password);
         if (name) { try { await authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* اختياري */ } }
+        setPendingCountry(country || null);
         const sync = await syncProgress();
+        setPendingCountry(null);
         try { await authMod.sendEmailVerification(cred.user); } catch (e) { /* الإيميل مش شرط للدخول */ }
         return { ok: true, sync };
     } catch (e) {

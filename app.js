@@ -2064,6 +2064,7 @@ async function onGateSubmit(ev) {
             await saveCountry(gate.user.uid, country);
             gate.country = country;
             state.accountCountry = country;
+            try { await syncProgress(); } catch (e) { /* المزامنة هتحصل في أول زيارة تانية */ }
             gate.busy = false;
             openApp();
             return;
@@ -2072,7 +2073,7 @@ async function onGateSubmit(ev) {
         const password = (form.password && form.password.value) || '';
         const name = ((form.name && form.name.value) || '').trim();
         if (!email || !password) { gate.busy = false; gate.err = t('auth.missing'); renderGate(); return; }
-        const res = gate.mode === 'signup' ? await signUp(email, password, name) : await signIn(email, password);
+        const res = gate.mode === 'signup' ? await signUp(email, password, name, country) : await signIn(email, password);
         if (!res.ok) { gate.busy = false; gate.err = t(res.key); renderGate(); return; }
         gate.user = currentUser();
         if (gate.mode === 'signup') {
