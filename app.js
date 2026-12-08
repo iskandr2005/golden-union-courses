@@ -1270,60 +1270,60 @@ function tracksPage() {
     }
     return `
   <section class="head">
-    <h1>المسارات الكاملة</h1>
-    <p class="fact">${count(rows.length, FIELD_WORD)} · أربع مستويات لكل مجال</p>
-    <p class="intro">دي المسارات المدفوعة: من الصفر للاحتراف، خطوة بخطوة، بمستويات ووحدات ودروس وامتحان في آخر كل وحدة. كل امتحان بتعديه بيقرّبك من شهادة المستوى، وآخر المسار شهادة المجال بكود تحقق.</p>
+    <h1>${esc(t('tracks.title'))}</h1>
+    <p class="fact">${count(rows.length, FIELD_WORD)} · ${esc(t('tracks.fourLevels'))}</p>
+    <p class="intro">${esc(t('tracks.lead'))}</p>
   </section>
   <section class="block">
-    <h2>المجالات</h2>
+    <h2>${esc(t('tracks.fields'))}</h2>
     <div class="list">
       ${rows.map((s) => {
-        const t = trackOf(s.id);
-        const tot = trackTotals(t);
-        const st = trackStat(s.id, t);
+        const tr = trackOf(s.id);
+        const tot = trackTotals(tr);
+        const st = trackStat(s.id, tr);
         return `<a class="course" href="#/t/${s.id}">
-        <span class="course-title">${esc(t.title)}</span>
-        <span class="course-meta"><span class="tag">${count(t.levels.length, LEVEL_WORD)}</span>${tot.ready ? `<span>${count(tot.units, UNIT_WORD)}</span><span class="tag ready">${st.passed} من ${tot.units} خلصوا</span>` : '<span class="tag soon">المحتوى قيد الإنتاج</span>'}</span>
+        <span class="course-title">${esc(tr.title)}</span>
+        <span class="course-meta"><span class="tag">${count(tr.levels.length, LEVEL_WORD)}</span>${tot.ready ? `<span>${count(tot.units, UNIT_WORD)}</span><span class="tag ready">${esc(t('tracks.doneOf', { p: st.passed, n: tot.units }))}</span>` : `<span class="tag soon">${esc(t('common.inProduction'))}</span>`}</span>
         <span class="course-summary">${esc(s.blurb)}</span>
       </a>`;
       }).join('')}
     </div>
-    <p class="note">المحتوى بيتضاف مستوى مستوى. المسار المجاني (الحلقات) شغال بالكامل من صفحة كل مجال.</p>
+    <p class="note">${esc(t('tracks.note'))}</p>
   </section>
-  <a class="back" href="#/">الرئيسية</a>`;
+  <a class="back" href="#/">${esc(t('common.home'))}</a>`;
 }
 
 function trackPage(field) {
     const s = sections.find((x) => x.id === field);
-    const t = trackOf(field);
-    if (!s || !t) return notFound();
-    const tot = trackTotals(t);
-    const st = trackStat(field, t);
+    const tr = trackOf(field);
+    if (!s || !tr) return notFound();
+    const tot = trackTotals(tr);
+    const st = trackStat(field, tr);
     return `
   <section class="head">
-    <h1>${esc(t.title)}</h1>
-    <p class="fact">${count(t.levels.length, LEVEL_WORD)}${tot.ready ? ` · ${count(tot.units, UNIT_WORD)} · ${count(tot.lessons, LESSON_WORD)} · ${count(tot.questions, QUESTION_WORD)}` : ' · المحتوى قيد الإنتاج'}</p>
+    <h1>${esc(tr.title)}</h1>
+    <p class="fact">${count(tr.levels.length, LEVEL_WORD)}${tot.ready ? ` · ${count(tot.units, UNIT_WORD)} · ${count(tot.lessons, LESSON_WORD)} · ${count(tot.questions, QUESTION_WORD)}` : ` · ${esc(t('common.inProduction'))}`}</p>
     <p class="intro">${esc(s.blurb)}</p>
   </section>
   <section class="block trackwhy">
-    <h2>إيه اللي بتدفع فيه</h2>
+    <h2>${esc(t('track.why'))}</h2>
     <ul class="bullets">
-      <li>أربع مستويات مرتبة، كل مستوى مبني على اللي قبله: من الأساسيات للاحتراف.</li>
-      <li>امتحان في آخر كل وحدة، بيتصحح على طول، وبتشوف ليه كل إجابة صح أو غلط.</li>
-      <li>مشروع حقيقي في آخر كل مستوى، والفريق بيراجعه ويرد عليك.</li>
-      <li>شهادة لكل مستوى وشهادة للمجال كله، بكود تحقق أي حد يقدر يتأكد منه.</li>
+      <li>${esc(t('track.pay1'))}</li>
+      <li>${esc(t('track.pay2'))}</li>
+      <li>${esc(t('track.pay3'))}</li>
+      <li>${esc(t('track.pay4'))}</li>
     </ul>
-    <p class="note">الحلقات المجانية على يوتيوب بتعطيك الأساسيات. المسار ده هو اللي بيكمّل معاك للاحتراف.</p>
+    <p class="note">${esc(t('track.note'))}</p>
   </section>
-  ${tot.ready ? planBanner('track') : `<div class="banner"><span>محتوى المسار ده لسه في الإنتاج. الهيكل والمستويات والامتحانات جاهزة، والدروس بتتضاف أول ما توصل. المسار بيفتح بالاشتراك لما يجهز.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`}
+  ${tot.ready ? planBanner('track') : `<div class="banner"><span>${esc(t('track.soonBanner'))}</span><a class="inline" href="#/subscribe">${esc(t('common.seePlans'))}</a></div>`}
   <section class="block">
-    <h2>المستويات</h2>
+    <h2>${esc(t('track.levels'))}</h2>
     <div class="levels">
       ${st.levels.map(({ level, units, passed, done }) => `
       <div class="levelcard">
         <div class="levelhead">
           <span class="levelname">${esc(level.name)}</span>
-          <span class="levelmeta">${units ? `${passed} من ${units} وحدة` : 'بيتضاف'}</span>
+          <span class="levelmeta">${units ? esc(t('track.unitsOf', { p: passed, n: units })) : esc(t('track.addingSoon'))}</span>
         </div>
         <div class="bar"><span style="width:${units ? Math.round((passed / units) * 100) : 0}%"></span></div>
         ${units ? `<ul class="unitlist">
@@ -1335,29 +1335,29 @@ function trackPage(field) {
               <span class="unitnum">${i + 1}</span>
               <span class="unitbody">
                 <span class="unittitle">${esc(u.title)}</span>
-                <span class="unitmeta">${lessons ? `<span>${count(lessons, LESSON_WORD)}</span>` : '<span>امتحان المستوى</span>'}<span>${count(u.exam ? u.exam.questions.length : 0, QUESTION_WORD)}</span>${ok ? '<span class="tag ready">الامتحان عدّى</span>' : doneLessons === lessons && lessons ? '<span class="tag">الامتحان فاضل</span>' : ''}</span>
+                <span class="unitmeta">${lessons ? `<span>${count(lessons, LESSON_WORD)}</span>` : `<span>${esc(t('track.levelExam'))}</span>`}<span>${count(u.exam ? u.exam.questions.length : 0, QUESTION_WORD)}</span>${ok ? `<span class="tag ready">${esc(t('track.examPassed'))}</span>` : doneLessons === lessons && lessons ? `<span class="tag">${esc(t('track.examLeft'))}</span>` : ''}</span>
               </span>
             </a></li>`;
           }).join('')}
-        </ul>` : `<p class="note">وحدات المستوى ده بتتضاف أول ما محتواها يخلص.</p>`}
-        ${done ? `<div class="certline"><span class="tag ready">شهادة ${esc(level.name)} جاهزة</span>${fieldOpen(field) ? `<button class="btn small" type="button" data-cert-request data-field="${field}" data-level="${level.id}">اطلب الشهادة</button>` : `<a class="inline" href="#/subscribe">اشترك عشان تطلبها</a>`}</div>` : ''}
+        </ul>` : `<p class="note">${esc(t('track.unitsLater'))}</p>`}
+        ${done ? `<div class="certline"><span class="tag ready">${esc(t('track.levelCertReady', { level: level.name }))}</span>${fieldOpen(field) ? `<button class="btn small" type="button" data-cert-request data-field="${field}" data-level="${level.id}">${esc(t('track.requestCert'))}</button>` : `<a class="inline" href="#/subscribe">${esc(t('track.subToRequest'))}</a>`}</div>` : ''}
       </div>`).join('')}
     </div>
   </section>
   <section class="block">
-    <h2>شهادة المجال</h2>
-    <p class="para">${st.complete ? 'خلصت كل وحدات المجال وعدّيت امتحاناتها. شهادة المجال جاهزة للطلب، وبتطلع بكود تحقق أي حد يقدر يتأكد منه.' : `شهادة المجال بتطلع لما تخلص كل المستويات (${st.passed} من ${st.units} وحدة لحد دلوقتي).`}</p>
+    <h2>${esc(t('track.fieldCert'))}</h2>
+    <p class="para">${st.complete ? esc(t('track.fieldCertDone')) : esc(t('track.fieldCertNeed', { p: st.passed, n: st.units }))}</p>
     <div class="actions">
-      ${st.complete && fieldOpen(field) ? `<button class="btn primary" type="button" data-cert-request data-field="${field}" data-level="field">اطلب شهادة المجال</button>` : ''}
-      <a class="btn" href="#/verify">التحقق من شهادة</a>
+      ${st.complete && fieldOpen(field) ? `<button class="btn primary" type="button" data-cert-request data-field="${field}" data-level="field">${esc(t('track.requestFieldCert'))}</button>` : ''}
+      <a class="btn" href="#/verify">${esc(t('track.verifyCert'))}</a>
     </div>
     <form class="certform" id="certForm" hidden>
-      <label class="field"><span>الاسم زي ما تحب يظهر على الشهادة</span><input id="certName" name="name" type="text" autocomplete="name" placeholder="الاسم بالكامل" required></label>
-      <p class="note">الاسم ده هو اللي بيتسجل في سجل الشهادات، وهو اللي هيظهر لأي حد بيتحقق من الكود.</p>
-      <div class="actions"><button class="btn primary" type="submit">أرسل الطلب على واتساب</button></div>
+      <label class="field"><span>${esc(t('track.certNameLabel'))}</span><input id="certName" name="name" type="text" autocomplete="name" placeholder="${esc(t('track.certNamePh'))}" required></label>
+      <p class="note">${esc(t('track.certNameNote'))}</p>
+      <div class="actions"><button class="btn primary" type="submit">${esc(t('track.certSend'))}</button></div>
     </form>
   </section>
-  <a class="back" href="#/s/${field}">المجال</a>`;
+  <a class="back" href="#/s/${field}">${esc(t('track.backField'))}</a>`;
 }
 
 function unitPage(field, unitId) {
