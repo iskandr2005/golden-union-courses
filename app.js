@@ -118,11 +118,19 @@ const accountCountry = () => (state.accountCountry || null);
 const market = () => markets[resolveMarket({ accountCountry: accountCountry() })];
 const currency = () => market().currency;
 
+// علامة العملة بتتبع لغة الصفحة: عربي بياخد الرمز العربي، وباقي اللغات كود ISO.
+const curShort = (code = currency()) => {
+    const k = 'curShort.' + code;
+    const v = t(k);
+    return v === k ? (currencies[code] || currencies.USD).short : v;
+};
+
 function fmt(amount, cur = currency()) {
     const c = currencies[cur] || currencies.USD;
     // من غير أصفار زيادة: 4.5 د.ك تفضل 4.5، و199 تفضل 199.
     const n = Number(amount).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: Math.max(2, c.decimals) });
-    return c.before ? `${c.short}${n}` : `${n} ${c.short}`;
+    const label = curShort(cur);
+    return c.before ? `${label}${n}` : `${n} ${label}`;
 }
 
 // الأسعار ظاهرة جوّه التطبيق بس. البوابة بتمنع أي حد من غير حساب ومن غير بلد،
@@ -132,6 +140,13 @@ const pricesHidden = () => PRICES_HIDDEN;
 
 // الدروس المدفوعة اللي فيديوها على السيرفر بتاعنا مش على يوتيوب.
 // المفتاح هنا لازم يطابق اللي في الدالة، واللي مش مذكور بيفضل زي ما هو.
+// مفيش انتظار مفتوح: أي خطوة شبكة في البوابة ليها سقف زمني، وبعدها رسالة وزر يشتغل تاني.
+const withTimeout = (p, ms) => Promise.race([
+    p,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))
+]);
+const isTimeout = (e) => String((e && e.message) || '').indexOf('timeout') === 0;
+
 const PREMIUM_LESSONS = { 'w-web:1': 'WEB-PREM-L1-U2-01' };
 const LESSON_FN = 'https://hczivoldoudojeybnnxr.supabase.co/functions/v1/lesson-url';
 const premiumKeyFor = (courseId, index) => PREMIUM_LESSONS[`${courseId}:${index}`] || null;
@@ -575,10 +590,20 @@ function lessonPage(courseId, index) {
     if (!lesson) return notFound();
     const content = (lessonContent[course.id] || { lessons: [] }).lessons[index];
     const open = unlocked(course, index);
+    const pk = premiumKeyFor(course.id, index);
+    const premiumPlayer = pk
+        ? `<div class="player" id="player" data-premium="${esc(pk)}"><button class="player-poster" type="button" data-premium-play><span class="pp-play">▶</span><span class="pp-label">${esc(t('lesson.play'))}</span><span class="pp-meta">${esc((content && content.minutes) ? t('dur.m', { m: content.minutes }) : '')}</span></button></div>`
+        : '';
     const done = doneOf(course.id).includes(index);
     const meta = `${esc(t('lesson.of', { i: index + 1, n: course.lessons.length }))}${lesson.stage ? ` · ${esc(lesson.stage)}` : ''}${content && content.minutes ? ` · ${t('dur.m', { m: content.minutes })}` : ''}${lesson.free ? esc(t('meta.free')) : open ? esc(t('meta.openSub')) : ''}`;
 
     if (!open) {
+        if (pk) {
+            return `
+  <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
+  ${premiumPlayer}
+  <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
+        }
         return `
   <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
   <div class="lockbox">
@@ -637,6 +662,7 @@ function lessonPage(courseId, index) {
     <h1>${esc(lesson.title)}</h1>
     <p class="fact">${meta}</p>
   </section>
+  ${premiumPlayer}
   <section class="block">
     <h2>${esc(t('lesson.learnHere'))}</h2>
     <ul class="bullets">${content.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
@@ -2081,7 +2107,7 @@ async function onGateSubmit(ev) {
     gate.busy = true; gate.err = ''; renderGate();
     try {
         if (gate.user && !gate.country) {
-            await saveCountry(gate.user.uid, country);
+            await withTimeout(saveCountry(gate.user.uid, country), 15000);
             gate.country = country;
             state.accountCountry = country;
             try { await syncProgress(); } catch (e) { /* المزامنة هتحصل في أول زيارة تانية */ }
@@ -2093,14 +2119,16 @@ async function onGateSubmit(ev) {
         const password = (form.password && form.password.value) || '';
         const name = ((form.name && form.name.value) || '').trim();
         if (!email || !password) { gate.busy = false; gate.err = t('auth.missing'); renderGate(); return; }
-        const res = gate.mode === 'signup' ? await signUp(email, password, name, country) : await signIn(email, password);
+        const res = gate.mode === 'signup'
+            ? await withTimeout(signUp(email, password, name, country), 25000)
+            : await withTimeout(signIn(email, password), 25000);
         if (!res.ok) { gate.busy = false; gate.err = t(res.key); renderGate(); return; }
         gate.user = currentUser();
         if (gate.mode === 'signup') {
-            await saveCountry(gate.user.uid, country);
+            await withTimeout(saveCountry(gate.user.uid, country), 15000);
             gate.country = country;
         } else {
-            const prof = await readProfile(gate.user.uid);
+            const prof = await withTimeout(readProfile(gate.user.uid), 20000);
             if (!prof) { gate.busy = false; gate.err = t('auth.generic'); renderGate(); return; }
             gate.country = prof.country || null;
         }
@@ -2109,7 +2137,9 @@ async function onGateSubmit(ev) {
         state.accountCountry = gate.country;
         openApp();
     } catch (e) {
-        gate.busy = false; gate.err = t('auth.generic'); renderGate();
+        gate.busy = false;
+        gate.err = isTimeout(e) ? t('auth.timeout') : t('auth.generic');
+        renderGate();
     }
 }
 
@@ -2222,7 +2252,7 @@ function render() {
         acctChip.setAttribute('title', label);
     }
     const chip = document.getElementById('countryChip');
-    if (chip) chip.innerHTML = `<span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].short)}</span>`;
+    if (chip) chip.innerHTML = `<span>${esc(countryLabel())}</span><span class="chip-cur">${esc(curShort())}</span>`;
     window.scrollTo(0, 0);
     if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
     if (parts[0] === 'c' && parts[2] === 'e') initEpisode();
