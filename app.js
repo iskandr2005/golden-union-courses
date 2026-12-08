@@ -464,7 +464,7 @@ function lessonPage(courseId, index) {
         <h2>${esc(b.h)}</h2>
         ${(b.p || []).map((p) => `<p class="para">${esc(p)}</p>`).join('')}
         ${b.list ? `<ul class="bullets">${b.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>` : ''}
-        ${b.code ? `<div class="codebox"><pre><code>${esc(b.code)}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div>` : ''}
+        ${b.code ? `<div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div>` : ''}
         ${b.note ? `<p class="note">${esc(b.note)}</p>` : ''}
       </div>`).join('');
 
@@ -496,7 +496,7 @@ function lessonPage(courseId, index) {
     <h2>تمرين عملي</h2>
     <p class="para">${esc(content.practice.task)}</p>
     ${content.practice.steps ? `<ol class="steps">${content.practice.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-    <details><summary>شوف الحل</summary><div class="codebox"><pre><code>${esc(content.practice.solution || '')}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div></details>
+    <details><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(content.practice.solution || '')}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div></details>
   </div>` : ''}
   ${quiz ? `<section class="block"><h2>اختبر نفسك</h2>${quiz}</section>` : ''}
   ${content.recap ? `<div class="recap"><h2>خلاصة الدرس</h2><ul class="bullets">${content.recap.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}

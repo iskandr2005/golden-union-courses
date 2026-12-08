@@ -466,7 +466,7 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
 .lesson-block h2 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
 .codebox { position: relative; margin: 12px 0 4px; }
 .codebox pre {
-  margin: 0; padding: 14px; border-radius: 12px; background: #10201e; color: #e8f1ee;
+  margin: 0; padding: 14px; padding-block-start: 16px; border-radius: 12px; background: #10201e; color: #e8f1ee;
   overflow-x: auto; direction: ltr; text-align: left;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.7;
 }
@@ -476,7 +476,7 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
   font-family: inherit; white-space: pre;
 }
 .copy {
-  position: absolute; inset-block-start: 8px; inset-inline-end: 8px;
+  position: absolute; inset-block-start: 8px; inset-inline-start: 8px; inset-inline-end: auto;
   background: rgba(255,255,255,0.14); color: #fff; border: 0; border-radius: 8px;
   padding: 5px 10px; font: inherit; font-size: 11.5px; cursor: pointer;
 }

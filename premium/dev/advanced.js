@@ -74,7 +74,7 @@ export const level = {
             {
               "type": "code",
               "lang": "js",
-              "code": "let total = 0;          // نطاق الملف كله\n{\n  let total = 5;        // متغير تاني، في نطاق الكتلة\n  console.log(total);   // 5\n}\nconsole.log(total);     // 0"
+              "code": "let total = 0;                // نطاق الملف كله\nif (total === 0) {\n  let total = 5;              // متغير تاني، في نطاق الكتلة\n  console.log(total);         // 5\n}\nconsole.log(total);           // 0"
             },
             {
               "type": "text",
@@ -1660,7 +1660,7 @@ export const level = {
             {
               "type": "code",
               "lang": "js",
-              "code": "if (!res.ok) {\n  if (res.status === 401) return login();\n  if (res.status === 404) return notFound();\n  if (res.status === 429) return tooMany();\n  return failed();\n}"
+              "code": "function handle(res) {\n  if (res.ok) return true;\n  if (res.status === 401) return login();\n  if (res.status === 404) return notFound();\n  if (res.status === 429) return tooMany();\n  return failed();\n}"
             },
             {
               "type": "note",
@@ -1850,7 +1850,7 @@ export const level = {
             {
               "type": "code",
               "lang": "js",
-              "code": "if (part === \"error\") return box(\"تعذر تحميل الإحصاءات\", retry(\"stats\"));"
+              "code": "function part(name, ok, fail) {\n  const s = view[name];\n  if (s === \"error\") return fail();\n  if (s === \"loading\") return \"بيحمّل\";\n  return ok();\n}"
             },
             {
               "type": "text",
