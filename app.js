@@ -1278,7 +1278,8 @@ function drawPaper(unit, embedded, pool) {
             if (fromAxes.length) return fromAxes.slice(0, Math.min(exam.draw || embedded.length || 12, fromAxes.length));
         }
         if (isAssessment) {
-            const total = Math.min(exam.draw || embedded.length || 40, pool.length);
+            // ورقة المستوى 40 سؤال دايمًا لما البنك موجود، حتى لو أسئلة الوحدة المدمجة أقل.
+            const total = Math.min(exam.draw || 40, pool.length);
             const mixed = pool.filter(isMixed);
             const mixedCount = Math.min(mixed.length, Math.round(total * 0.25));
             const others = Array.from(new Set(pool.map((q) => q.axis).filter((a) => a && !isMixed({ axis: a }))));
