@@ -2293,7 +2293,7 @@ function wirePremiumPlayer() {
             wrap.classList.add('playing');
             return;
         }
-        const price = (() => { try { return fmt(market().plans.basic); } catch (e) { return ''; } })();
+        const price = (() => { try { return fmt(market().plans[0]); } catch (e) { return ''; } })();
         wrap.outerHTML = `<div class="player-state locked">
       <p class="ps-title">${esc(t('lesson.lockedTitle'))}</p>
       <p>${esc(t('lesson.lockedBody2'))}</p>
