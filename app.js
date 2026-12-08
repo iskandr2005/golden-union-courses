@@ -125,8 +125,9 @@ function fmt(amount, cur = currency()) {
     return c.before ? `${c.short}${n}` : `${n} ${c.short}`;
 }
 
-// الأسعار مقفولة لحد ما صاحب المشروع يوافق على جدول الأسعار.
-const PRICES_HIDDEN = true;
+// الأسعار ظاهرة جوّه التطبيق بس. البوابة بتمنع أي حد من غير حساب ومن غير بلد،
+// ومفيش مقارنة ولا مبدّل عملة: كل حساب بيشوف سوقه هو بس.
+const PRICES_HIDDEN = false;
 const pricesHidden = () => PRICES_HIDDEN;
 
 function priceLine(amount) {
