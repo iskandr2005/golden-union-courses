@@ -4,6 +4,7 @@ import { lessonContent, contentReady } from './content/index.js';
 import { plans, planById, markets, marketOf, currencies, payment, checkoutNote } from './store-plans.js';
 import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
+import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -22,6 +23,27 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const bySection = (id) => courses.filter((c) => c.section === id);
 const sectionTitle = (id) => (sections.find((s) => s.id === id) || {}).title || '';
 const courseById = (id) => courses.find((c) => c.id === id);
+
+// ---------- الحلقات ----------
+const EP_WORD = { one: 'حلقة واحدة', two: 'حلقتين', few: 'حلقات', many: 'حلقة' };
+const CHAP_WORD = { one: 'شابتر واحد', two: 'شابترين', few: 'شباتر', many: 'شابتر' };
+const fmtDur = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.round((sec % 3600) / 60);
+    return h ? `${h} ساعة و${m} دقيقة` : `${m} دقيقة`;
+};
+const secOf = (t) => {
+    const p = String(t).split(':').map(Number);
+    return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1];
+};
+function fieldOpen(section) {
+    const p = planState();
+    if (!p) return false;
+    if (p.tier === 'starter') return p.field === section;
+    return true;
+}
+const epFree = (ep) => ep.n === 1;
+const epOpen = (s, ep) => epFree(ep) || fieldOpen(s.section);
 
 // ---------- التخزين المحلي ----------
 const store = {
@@ -188,25 +210,26 @@ function planBanner() {
         return `<div class="banner"><span>عندك طلب قيد المراجعة (${esc(pending[pending.length - 1].id)}). الاشتراك بيفتح بعد تأكيد التحويل.</span><a class="inline" href="#/orders">تفاصيل الطلب</a></div>`;
     }
     if (!p) {
-        return `<div class="banner"><span>أول درس في كل كورس مجاني. الباقي بيفتح بالاشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
+        return `<div class="banner"><span>أول حلقة في كل كورس مجانية. الباقي بيفتح بالاشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
     }
     return `<div class="banner on"><span>اشتراكك شغال: ${esc(planLabel(p))} حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}.</span><a class="inline" href="#/subscribe">إدارة الاشتراك</a></div>`;
 }
 
 // ---------- الصفحات ----------
 function home() {
-    const readyCourses = courses.filter((c) => contentReady.includes(c.id));
-    const readyLessons = readyCourses.reduce((n, c) => n + (lessonContent[c.id] ? lessonContent[c.id].lessons.length : 0), 0);
+    const eps = allEpisodes();
+    const live = sections.filter((s) => seriesOf(s.id).length || bySection(s.id).some((c) => contentReady.includes(c.id)));
+    const rest = sections.filter((s) => !live.includes(s));
     return `
   <section class="head">
     <h1>كورسات Golden Union</h1>
-    <p class="fact">${count(courses.length, COURSE_WORD)} في ${count(sections.length, FIELD_WORD)} · ${count(books.length, BOOK_WORD)} في المكتبة</p>
-    <p class="intro">كل كورسات الشركة في مكان واحد: من البرمجة والأمن السيبراني للغات والمواد الدراسية، ومن الصفر للاحتراف. أول درس في كل كورس مجاني، والمحتوى الكامل بيفتح بالاشتراك.</p>
+    <p class="fact">${count(series.length, COURSE_WORD)} · ${count(eps, EP_WORD)} · ${count(books.length, BOOK_WORD)} في المكتبة</p>
+    <p class="intro">كل كورسات الشركة في مكان واحد: حلقات فيديو مرتبة بالشابتر والتوقيت، من البرمجة والأمن السيبراني للتصميم والتسويق. أول حلقة في كل كورس مجانية، والباقي بيفتح بالاشتراك.</p>
   </section>
   ${planBanner()}
   <section class="block">
     <h2>ابدأ من هنا</h2>
-    <p class="para">مجال <b>البرمجة والتطوير</b> جاهز بالكامل: ${count(readyCourses.length, COURSE_WORD)} و${count(readyLessons, LESSON_WORD)} بشرح وتمارين وحل واختبار في كل درس. باقي المجالات بتتضاف بنفس الشكل.</p>
+    <p class="para">${count(series.length, COURSE_WORD)} جاهزة بالكامل: ${count(eps, EP_WORD)} و${count(allChapters(), CHAP_WORD)}، كل حلقة بموضوعها وشابتراتها وتوقيتاتها. أول حلقة في كل كورس مفتوحة من غير اشتراك.</p>
     <div class="actions">
       <a class="btn primary" href="#/s/dev">ابدأ مجال البرمجة</a>
       <a class="btn" href="#/store">مكتبة الكتب</a>
@@ -215,16 +238,18 @@ function home() {
   <section class="block">
     <h2>المجالات</h2>
     <div class="grid">
-      ${sections.map((s) => {
-        const list = bySection(s.id);
-        const ready = list.some((c) => contentReady.includes(c.id));
+      ${live.map((s) => {
+        const list = seriesOf(s.id);
+        const written = bySection(s.id).filter((c) => contentReady.includes(c.id));
+        const n = list.reduce((k, x) => k + x.episodes.length, 0);
         return `<a class="card" href="#/s/${s.id}">
-          <span class="card-head"><span class="card-title">${esc(s.title)}</span><span class="card-count">${count(list.length, COURSE_WORD)}</span></span>
+          <span class="card-head"><span class="card-title">${esc(s.title)}</span><span class="card-count">${count(list.length || written.length, COURSE_WORD)}</span></span>
           <span class="card-blurb">${esc(s.blurb)}</span>
-          ${ready ? '<span class="tag ready">محتوى كامل جاهز</span>' : '<span class="tag">المحتوى بيتضاف</span>'}
+          ${n ? `<span class="tag ready">${count(n, EP_WORD)} جاهزة</span>` : '<span class="tag ready">كورسات مكتوبة كاملة</span>'}
         </a>`;
       }).join('')}
     </div>
+    <p class="note">مجالات ${rest.map((s) => esc(s.title)).join(' · ')} بتتضاف بعد ما حلقاتها تخلص.</p>
   </section>
   <section class="block">
     <h2>الاشتراك</h2>
@@ -241,9 +266,9 @@ function home() {
     <h2>إزاي بيشتغل</h2>
     <ol class="steps">
       <li>تختار المجال، وبعده الكورس اللي يناسبك.</li>
-      <li>تفتح الدرس المجاني وتشوف الأسلوب والمحتوى قبل أي دفع.</li>
+      <li>تفتح الحلقة المجانية وتشوف الأسلوب والمحتوى قبل أي دفع.</li>
       <li>تشترك في باقة، وتفعّل الاشتراك بكود بيوصلك من الفريق.</li>
-      <li>كل دروس المجال بتفتح عندك على الجهاز.</li>
+      <li>كل حلقات المجال بتفتح عندك على الجهاز.</li>
     </ol>
   </section>
   <section class="block">
@@ -260,22 +285,29 @@ function sectionPage(id) {
     return `
   <section class="head">
     <h1>${esc(section.title)}</h1>
-    <p class="fact">${count(list.length, COURSE_WORD)}${fieldBooks.length ? ` · ${count(fieldBooks.length, BOOK_WORD)}` : ''}</p>
+    <p class="fact">${count(seriesOf(id).length + list.filter((c) => contentReady.includes(c.id)).length, COURSE_WORD)}${fieldBooks.length ? ` · ${count(fieldBooks.length, BOOK_WORD)}` : ''}</p>
     <p class="intro">${esc(section.blurb)}</p>
   </section>
-  <section class="block">
+  ${seriesOf(id).length ? `<section class="block">
     <h2>الكورسات</h2>
     <div class="list">
-      ${list.map((c) => {
-        const has = contentReady.includes(c.id);
-        return `<a class="course" href="#/c/${c.id}">
-        <span class="course-title">${esc(c.title)}</span>
-        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span>${has ? '<span class="tag ready">محتوى كامل</span>' : '<span class="tag">المحتوى بيتضاف</span>'}<span class="tag free">درس مجاني</span></span>
-        <span class="course-summary">${esc(c.summary)}</span>
-      </a>`;
-      }).join('')}
+      ${seriesOf(id).map((s) => `<a class="course" href="#/c/${s.id}">
+        <span class="course-title">${esc(s.title)}</span>
+        <span class="course-meta"><span class="tag">${count(s.episodes.length, EP_WORD)}</span><span>${esc(fmtDur(epSeconds(s)))}</span><span class="tag ready">${count(chapterCount(s), CHAP_WORD)}</span><span class="tag free">أول حلقة مجانية</span></span>
+        <span class="course-summary">${esc(s.blurb)}</span>
+      </a>`).join('')}
     </div>
-  </section>
+  </section>` : ''}
+  ${list.some((c) => contentReady.includes(c.id)) ? `<section class="block">
+    <h2>كورسات مكتوبة</h2>
+    <div class="list">
+      ${list.filter((c) => contentReady.includes(c.id)).map((c) => `<a class="course" href="#/c/${c.id}">
+        <span class="course-title">${esc(c.title)}</span>
+        <span class="course-meta"><span class="tag">${esc(c.level)}</span><span>${count(c.lessons.length, LESSON_WORD)}</span><span class="tag ready">شرح كامل وتمارين</span><span class="tag free">درس مجاني</span></span>
+        <span class="course-summary">${esc(c.summary)}</span>
+      </a>`).join('')}
+    </div>
+  </section>` : ''}
   ${labs.filter((l) => l.section === id).map((l) => `<a class="lab-entry" href="#/lab/${l.id}"><strong>${esc(l.title)}</strong><span>${esc(l.summary)}</span></a>`).join('')}
   ${fieldBooks.length ? `<section class="block">
     <h2>كتب المجال</h2>
@@ -696,6 +728,117 @@ function developerPage() {
   </section>`;
 }
 
+function seriesPage(id) {
+    const s = seriesById(id);
+    if (!s) return notFound();
+    const open = fieldOpen(s.section);
+    return `
+  <section class="head">
+    <h1>${esc(s.title)}</h1>
+    <p class="fact">${count(s.episodes.length, EP_WORD)} · ${esc(fmtDur(epSeconds(s)))} · ${count(chapterCount(s), CHAP_WORD)}</p>
+    <p class="intro">${esc(s.blurb)}</p>
+  </section>
+  ${planBanner()}
+  <section class="block">
+    <div class="actions">
+      <a class="btn primary" href="#/c/${s.id}/e/1">ابدأ الحلقة الأولى (مجانية)</a>
+      <a class="btn" href="#/subscribe">${open ? 'اشتراكك شغال' : 'افتح الكورس كامل'}</a>
+    </div>
+    <p class="note">كل حلقة بموضوعها وشابتراتها وتوقيتاتها. الشباتر بتتقرا قبل الاشتراك، والفيديو بيفتح بالاشتراك (أول حلقة مفتوحة للكل).</p>
+  </section>
+  <section class="block">
+    <h2>الحلقات</h2>
+    <ol class="eplist">
+      ${s.episodes.map((e) => {
+        const isOpen = epOpen(s, e);
+        return `<li><a class="eprow${isOpen ? '' : ' locked'}" href="#/c/${s.id}/e/${e.n}">
+        <span class="epnum">${e.n}</span>
+        <span class="epbody">
+          <span class="eptitle">${esc(e.title)}</span>
+          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${e.video ? '<span class="tag ready">فيديو متاح</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : '<span class="tag">بالاشتراك</span>'}</span>
+          <span class="eptopic">${esc(e.topic)}</span>
+        </span>
+      </a></li>`;
+      }).join('')}
+    </ol>
+  </section>
+  <a class="back" href="#/s/${s.section}">كل كورسات ${esc(sectionTitle(s.section))}</a>`;
+}
+
+function episodePage(id, n) {
+    const s = seriesById(id);
+    if (!s) return notFound();
+    const i = s.episodes.findIndex((e) => e.n === n);
+    if (i < 0) return notFound();
+    const ep = s.episodes[i];
+    const open = epOpen(s, ep);
+    const prev = s.episodes[i - 1];
+    const next = s.episodes[i + 1];
+    let player;
+    if (!open) {
+        player = `<div class="player-state locked">
+        <p class="ps-title">الحلقة دي بتفتح بالاشتراك</p>
+        <p>أول حلقة في كل كورس مجانية بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
+        <div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/c/${s.id}/e/1">افتح الحلقة المجانية</a></div>
+      </div>`;
+    } else if (ep.video) {
+        player = `<div class="player" id="player" data-video="${esc(ep.video)}">
+        <button class="player-poster" type="button" data-play>
+          <span class="pp-play">▶</span>
+          <span class="pp-label">شغّل الحلقة</span>
+          <span class="pp-meta">${esc(ep.dur)} · يوتيوب</span>
+        </button>
+      </div>`;
+    } else {
+        player = `<div class="player-state soon">
+        <p class="ps-title">الحلقة دي لسه مش مرفوعة على يوتيوب</p>
+        <p>الشغل عليها جاهز: الموضوع والشابترات بتوقيتاتها تحت. أول ما الفيديو يترفع هيشتغل هنا في نفس المكان، ومش محتاج تعمل حاجة.</p>
+      </div>`;
+    }
+    return `
+  <section class="head">
+    <h1>${esc(ep.title)}</h1>
+    <p class="fact">${esc(s.title)} · حلقة ${ep.n} من ${s.episodes.length} · ${esc(ep.dur)}${open ? '' : ' · بالاشتراك'}</p>
+    <p class="intro">${esc(ep.topic)}</p>
+  </section>
+  ${player}
+  <section class="block">
+    <h2>الشابترات</h2>
+    <p class="note">${open && ep.video ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو، بتقدر تعرف محتوى الحلقة كامل قبل ما تفتحها.'}</p>
+    <ol class="chapters">
+      ${ep.chapters.map(([t, label]) => `<li>${open && ep.video
+        ? `<button class="chap" type="button" data-seek="${secOf(t)}"><span class="ct">${esc(t)}</span><span class="cl">${esc(label)}</span></button>`
+        : `<div class="chap"><span class="ct">${esc(t)}</span><span class="cl">${esc(label)}</span></div>`}</li>`).join('')}
+    </ol>
+  </section>
+  <section class="block">
+    <h2>تنقّل</h2>
+    <div class="actions">
+      ${prev ? `<a class="btn" href="#/c/${s.id}/e/${prev.n}">الحلقة السابقة</a>` : ''}
+      ${next ? `<a class="btn primary" href="#/c/${s.id}/e/${next.n}">الحلقة اللي بعدها</a>` : ''}
+    </div>
+  </section>
+  <a class="back" href="#/c/${s.id}">كل حلقات ${esc(s.title)}</a>`;
+}
+
+function initEpisode() {
+    const player = document.getElementById('player');
+    if (!player) return;
+    const id = player.dataset.video;
+    if (!id) return;
+    const load = (start) => {
+        const q = ['autoplay=1', 'rel=0', 'modestbranding=1'];
+        if (start) q.push('start=' + start);
+        player.innerHTML = `<iframe class="player-frame" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?${q.join('&')}" title="الحلقة" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+        player.classList.add('playing');
+    };
+    const play = player.querySelector('[data-play]');
+    if (play) play.addEventListener('click', () => load(0));
+    document.querySelectorAll('[data-seek]').forEach((b) => {
+        b.addEventListener('click', () => load(Number(b.dataset.seek)));
+    });
+}
+
 function notFound() {
     return `<section class="head"><h1>الصفحة مش موجودة</h1><p class="intro">الرابط ده مش موجود في التطبيق.</p></section>
   <a class="back" href="#/">ارجع للكتالوج</a>`;
@@ -870,8 +1013,12 @@ function render() {
         html = lab ? renderLab(lab.id) : notFound();
     } else if (parts[0] === 's' && parts[1]) {
         html = sectionPage(parts[1]);
+    } else if (parts[0] === 'c' && parts[1] && parts[2] === 'e' && parts[3] !== undefined) {
+        html = episodePage(parts[1], Number(parts[3]));
     } else if (parts[0] === 'c' && parts[1] && parts[2] === 'l' && parts[3] !== undefined) {
         html = lessonPage(parts[1], Number(parts[3]));
+    } else if (parts[0] === 'c' && parts[1] && seriesById(parts[1])) {
+        html = seriesPage(parts[1]);
     } else if (parts[0] === 'c' && parts[1]) {
         html = coursePage(parts[1]);
     } else {
@@ -887,6 +1034,7 @@ function render() {
     if (chip) chip.innerHTML = `<span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].short)}</span>`;
     window.scrollTo(0, 0);
     if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
+    if (parts[0] === 'c' && parts[2] === 'e') initEpisode();
     document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
 }
 

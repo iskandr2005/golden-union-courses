@@ -548,3 +548,65 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
 .countrychip { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }
 .countrychip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .countrychip .chip-cur { display: none; }
+
+/* ===== الحلقات والمشغل ===== */
+.tag.soon { color: #8a6d3b; border-color: #dcc9a0; background: #fbf5e6; }
+
+.eplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.eprow {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 14px; border: 1px solid var(--hair); border-radius: var(--radius); background: #fff;
+}
+.eprow:hover { border-color: #cfcbcd; }
+.epnum {
+  flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--teal-soft); color: var(--teal);
+  font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.eprow.locked .epnum { background: var(--sand); color: var(--ink2); }
+.epbody { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.eptitle { font-weight: 600; font-size: 15px; line-height: 1.5; }
+.epmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); }
+.epmeta .dur { font-variant-numeric: tabular-nums; }
+.eptopic { font-size: 13px; color: var(--ink2); line-height: 1.7; }
+
+.player { position: relative; margin: 18px 0 0; border-radius: var(--radius); overflow: hidden; background: #12100f; aspect-ratio: 16 / 9; }
+.player-frame { width: 100%; height: 100%; border: 0; display: block; }
+.player-poster {
+  position: absolute; inset: 0; width: 100%; height: 100%; border: 0; cursor: pointer;
+  color: #fff; font-family: inherit;
+  background: radial-gradient(120% 120% at 30% 20%, #1f6f60 0%, #12100f 72%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+.pp-play {
+  width: 58px; height: 58px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.42);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 19px; padding-inline-start: 4px;
+}
+.pp-label { font-size: 15px; font-weight: 600; }
+.pp-meta { font-size: 12px; opacity: 0.82; font-variant-numeric: tabular-nums; }
+
+.player-state { margin: 18px 0 0; padding: 20px 18px; border-radius: var(--radius); border: 1px solid var(--hair); background: var(--sand); }
+.player-state .ps-title { margin: 0 0 8px; font-weight: 600; font-size: 16px; }
+.player-state p { margin: 0 0 10px; font-size: 14px; color: var(--ink2); line-height: 1.75; }
+.player-state .actions { margin-top: 12px; }
+.player-state.soon { background: #fbf5e6; border-color: #eee0c2; }
+.player-state.soon .ps-title { color: #6d5527; }
+
+.chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.chapters li { border-bottom: 1px solid var(--hair); }
+.chapters li:last-child { border-bottom: 0; }
+.chap {
+  display: flex; align-items: baseline; gap: 12px; width: 100%;
+  padding: 11px 2px; background: none; border: 0; text-align: start;
+  font-family: inherit; font-size: 14px; color: var(--ink); cursor: pointer;
+}
+.chap .ct {
+  flex: 0 0 46px; direction: ltr; text-align: center;
+  font-variant-numeric: tabular-nums; font-size: 12px; color: var(--teal); font-weight: 600;
+}
+.chap .cl { flex: 1 1 auto; line-height: 1.7; }
+button.chap:hover .cl { color: var(--teal); }
+div.chap { cursor: default; }

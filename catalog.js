@@ -17,7 +17,7 @@ export const sections = [
 export const courses = [
     // ===== البرمجة والتطوير =====
     {
-        id: 'python',
+        id: 'w-python',
         title: 'بايثون من الصفر للاحتراف',
         section: 'dev',
         level: 'من الصفر للاحتراف',
@@ -36,7 +36,7 @@ export const courses = [
         ],
     },
     {
-        id: 'web',
+        id: 'w-web',
         title: 'تطوير الويب من الصفر للاحتراف',
         section: 'dev',
         level: 'من الصفر للاحتراف',
@@ -54,7 +54,7 @@ export const courses = [
         ],
     },
     {
-        id: 'mobile',
+        id: 'w-mobile',
         title: 'تطبيقات الموبايل',
         section: 'dev',
         level: 'من الصفر للاحتراف',
@@ -72,7 +72,7 @@ export const courses = [
         ],
     },
     {
-        id: 'systems',
+        id: 'w-systems',
         title: 'تطوير الأنظمة',
         section: 'dev',
         level: 'من الصفر للاحتراف',
@@ -90,7 +90,7 @@ export const courses = [
         ],
     },
     {
-        id: 'games',
+        id: 'w-games',
         title: 'تطوير الألعاب',
         section: 'dev',
         level: 'من الصفر للاحتراف',
@@ -108,7 +108,7 @@ export const courses = [
         ],
     },
     {
-        id: 'databases',
+        id: 'w-databases',
         title: 'قواعد البيانات و SQL',
         section: 'dev',
         level: 'من الصفر للاحتراف',
