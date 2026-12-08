@@ -648,20 +648,20 @@ function storePage() {
     const grouped = sections.map((s) => ({ s, list: booksOfField(s.id) })).filter((g) => g.list.length);
     return `
   <section class="head">
-    <h1>مكتبة Golden Union</h1>
-    <p class="fact">${count(books.length, BOOK_WORD)} · PDF · عربي</p>
-    <p class="intro">كتب الشركة في كل مجال: شرح عملي بأمثلة، ومكتوبة بنفس أسلوب الكورسات. الكتاب بيتسلّم كـ PDF بعد تأكيد الطلب.</p>
+    <h1>${esc(t('store.title'))}</h1>
+    <p class="fact">${count(books.length, BOOK_WORD)} · PDF · ${esc(t('course.arabic'))}</p>
+    <p class="intro">${esc(t('store.intro'))}</p>
   </section>
   ${countryBar()}
   <section class="block">
-    <h2>عرض المكتبة كاملة</h2>
+    <h2>${esc(t('store.fullLibrary'))}</h2>
     <div class="bundlbox">
       <div>
         <p class="bundle-title">${esc(bundle.title)}</p>
         <p class="para">${esc(bundle.blurb)}</p>
         ${priceLine(bundlePrice())}
       </div>
-      <a class="btn primary" href="#/checkout/b/${esc(bundle.id)}">اطلب المكتبة</a>
+      <a class="btn primary" href="#/checkout/b/${esc(bundle.id)}">${esc(t('store.orderLibrary'))}</a>
     </div>
   </section>
   ${grouped.map((g) => `
@@ -669,7 +669,7 @@ function storePage() {
       <h2>${esc(g.s.title)}</h2>
       <div class="bookgrid">${g.list.map(bookCard).join('')}</div>
     </section>`).join('')}
-  <p class="note">الأسعار بعملة بلدك (${esc(countryLabel())}). الدفع الإلكتروني في التطبيق لسه مش مفعّل: الطلب بيتبعت على واتساب والفريق بيبعت الكتاب بعد تأكيد الدفع.</p>`;
+  <p class="note">${esc(t('store.note', { country: countryLabel() }))}</p>`;
 }
 
 function bookPage(id) {
@@ -678,33 +678,33 @@ function bookPage(id) {
     return `
   <section class="head">
     <h1>${esc(b.title)}</h1>
-    <p class="fact">${esc(sectionTitle(b.field))} · ${b.pages} صفحة · PDF</p>
+    <p class="fact">${esc(t('book.fact', { field: sectionTitle(b.field), pages: b.pages }))}</p>
   </section>
   <div class="bookhead">
     <span class="cover tone-${esc(b.tone)} big"><span class="cover-field">${esc(sectionTitle(b.field))}</span><span class="cover-title">${esc(b.title)}</span><span class="cover-mark">GU</span></span>
     <div class="bookinfo">
       <p class="para">${esc(b.blurb)}</p>
       ${priceLine(bookPrice(b))}
-      <div class="actions"><a class="btn primary" href="#/checkout/b/${esc(b.id)}">اطلب الكتاب</a></div>
+      <div class="actions"><a class="btn primary" href="#/checkout/b/${esc(b.id)}">${esc(t('book.order'))}</a></div>
     </div>
   </div>
   <section class="block">
     <h2>${esc(t('course.details'))}</h2>
     <dl class="facts">
       <div><dt>${esc(t('course.field'))}</dt><dd>${esc(sectionTitle(b.field))}</dd></div>
-      <div><dt>الصفحات</dt><dd>${b.pages}</dd></div>
-      <div><dt>الصيغة</dt><dd>PDF</dd></div>
+      <div><dt>${esc(t('book.pages'))}</dt><dd>${b.pages}</dd></div>
+      <div><dt>${esc(t('book.format'))}</dt><dd>PDF</dd></div>
       <div><dt>${esc(t('course.language'))}</dt><dd>${esc(t('course.arabic'))}</dd></div>
-      <div><dt>التسليم</dt><dd>واتساب بعد تأكيد الطلب</dd></div>
+      <div><dt>${esc(t('book.delivery'))}</dt><dd>${esc(t('book.deliveryValue'))}</dd></div>
     </dl>
   </section>
   <section class="block">
-    <h2>طريقة الشراء</h2>
+    <h2>${esc(t('book.howToBuy'))}</h2>
     <ol class="steps">
-      <li>تضغط «اطلب الكتاب» وتكتب اسمك ورقمك.</li>
-      <li>الطلب بيتبعت على واتساب الشركة برسالة جاهزة فيها اسم الكتاب والسعر.</li>
-      <li>الفريق بيأكد طريقة الدفع (فودافون كاش أو إنستاباي أو تحويل).</li>
-      <li>بعد تأكيد الدفع بيوصلك ملف الـ PDF على نفس الرقم.</li>
+      <li>${esc(t('book.step1'))}</li>
+      <li>${esc(t('book.step2'))}</li>
+      <li>${esc(t('book.step3'))}</li>
+      <li>${esc(t('book.step4'))}</li>
     </ol>
   </section>
   <a class="back" href="#/store">${esc(t('section.allBooks'))}</a>`;
@@ -783,20 +783,20 @@ function plansPage() {
     </form>
     <p class="code-result" hidden></p>
   </section>
-  <p class="note">${esc(checkoutNote)}</p>`;
+  <p class="note">${esc(t('checkout.note'))}</p>`;
 }
 
 function itemOf(kind, id) {
     if (kind === 'p') {
-        const t = planById(id);
-        if (!t) return null;
-        return { title: t.name, amount: planPrice(t), sub: `اشتراك شهري · ${t.tagline}`, back: '#/subscribe' };
+        const pl = planById(id);
+        if (!pl) return null;
+        return { title: pl.name, amount: planPrice(pl), sub: t('item.subPlan', { tag: pl.tagline }), back: '#/subscribe' };
     }
     if (kind === 'b') {
-        if (id === bundle.id) return { title: bundle.title, amount: bundlePrice(), sub: `${bundle.count} كتاب PDF`, back: '#/store' };
+        if (id === bundle.id) return { title: bundle.title, amount: bundlePrice(), sub: t('item.subBundle', { n: bundle.count }), back: '#/store' };
         const b = bookById(id);
         if (!b) return null;
-        return { title: b.title, amount: bookPrice(b), sub: `كتاب PDF · ${b.pages} صفحة`, back: '#/store' };
+        return { title: b.title, amount: bookPrice(b), sub: t('item.subBook', { pages: b.pages }), back: '#/store' };
     }
     return null;
 }
@@ -806,28 +806,28 @@ function checkoutPage(kind, id) {
     if (!item) return notFound();
     return `
   <section class="head">
-    <h1>إتمام الطلب</h1>
+    <h1>${esc(t('checkout.title'))}</h1>
     <p class="fact">${esc(item.sub)}</p>
   </section>
   <div class="checkout">
     <div class="sumline"><span>${esc(item.title)}</span><b>${priceLine(item.amount)}</b></div>
-    <div class="sumline"><span>البلد</span><b>${esc(countryLabel())}</b></div>
-    <div class="sumline total"><span>الإجمالي</span><b>${priceLine(item.amount)}</b></div>
+    <div class="sumline"><span>${esc(t('checkout.country'))}</span><b>${esc(countryLabel())}</b></div>
+    <div class="sumline total"><span>${esc(t('checkout.total'))}</span><b>${priceLine(item.amount)}</b></div>
   </div>
   <section class="block">
-    <h2>بياناتك</h2>
+    <h2>${esc(t('checkout.yourData'))}</h2>
     <form class="orderform" data-buyerform>
-      <label>الاسم<input type="text" name="name" placeholder="اسمك" autocomplete="name" required></label>
-      <label>رقم الموبايل<input type="tel" name="phone" placeholder="01xxxxxxxxx" inputmode="tel" dir="ltr" required></label>
-      <p class="form-note">البيانات دي بتتبعت للفريق مع الطلب عشان يوصلك التفعيل. مش بتتخزن على السيرفر من التطبيق.</p>
+      <label>${esc(t('checkout.name'))}<input type="text" name="name" placeholder="${esc(t('checkout.namePh'))}" autocomplete="name" required></label>
+      <label>${esc(t('checkout.phone'))}<input type="tel" name="phone" placeholder="01xxxxxxxxx" inputmode="tel" dir="ltr" required></label>
+      <p class="form-note">${esc(t('checkout.dataNote'))}</p>
     </form>
   </section>
   <section class="block">
     <div class="actions">
-      <button type="button" class="btn primary" data-topay="${esc(kind)}:${esc(id)}">كمّل للدفع</button>
-      <a class="btn" href="${item.back}">رجوع</a>
+      <button type="button" class="btn primary" data-topay="${esc(kind)}:${esc(id)}">${esc(t('checkout.toPay'))}</button>
+      <a class="btn" href="${item.back}">${esc(t('common.back'))}</a>
     </div>
-    <p class="note">${esc(checkoutNote)}</p>
+    <p class="note">${esc(t('checkout.note'))}</p>
   </section>`;
 }
 
@@ -837,34 +837,34 @@ function payPage(kind, id) {
     const buyer = store.get('gu.buyer', { name: '', phone: '' });
     return `
   <section class="head">
-    <h1>الدفع</h1>
+    <h1>${esc(t('pay.title'))}</h1>
     <p class="fact">${esc(item.title)} · ${esc(fmt(item.amount))}</p>
-    <p class="intro">حوّل المبلغ على واحد من الأرقام دي، وبعدها اكتب رقم عملية التحويل. الفريق بيراجع التحويل قبل ما يفتحلك الاشتراك.</p>
+    <p class="intro">${esc(t('pay.intro'))}</p>
   </section>
   <div class="checkout">
-    <div class="sumline"><span>المطلوب تحويله</span><b>${priceLine(item.amount)}</b></div>
-    <div class="sumline"><span>العملة</span><b>${esc(currencies[currency()].name)}</b></div>
+    <div class="sumline"><span>${esc(t('pay.toSend'))}</span><b>${priceLine(item.amount)}</b></div>
+    <div class="sumline"><span>${esc(t('pay.currency'))}</span><b>${esc(currencies[currency()].name)}</b></div>
   </div>
   <section class="block">
-    <h2>حوّل على</h2>
+    <h2>${esc(t('pay.transferTo'))}</h2>
     ${payment.destinations.map((d) => `<div class="paydest">
       <div class="paydest-top"><span class="paydest-name">${esc(d.label)}</span><span class="paydest-hint">${esc(d.hint)}</span></div>
-      <div class="paydest-row"><bdi class="paynum" dir="ltr">${esc(d.number)}</bdi><button type="button" class="btn copy-num" data-copynum="${esc(d.number)}">انسخ الرقم</button></div>
+      <div class="paydest-row"><bdi class="paynum" dir="ltr">${esc(d.number)}</bdi><button type="button" class="btn copy-num" data-copynum="${esc(d.number)}">${esc(t('pay.copyNum'))}</button></div>
     </div>`).join('')}
     <p class="note">${esc(payment.confirmNote)}</p>
   </section>
   <section class="block">
-    <h2>تأكيد التحويل</h2>
+    <h2>${esc(t('pay.confirmTitle'))}</h2>
     <form class="orderform" data-payform>
-      <label>الاسم<input type="text" name="name" placeholder="اسمك" value="${esc(buyer.name || '')}" autocomplete="name"></label>
-      <label>رقم الموبايل<input type="tel" name="phone" placeholder="01xxxxxxxxx" value="${esc(buyer.phone || '')}" inputmode="tel" dir="ltr"></label>
-      <label>رقم عملية التحويل أو المرجع<input type="text" name="ref" placeholder="مثال: 784512369" dir="ltr" autocomplete="off"></label>
-      <p class="form-note">مفيش بيانات كروت في التطبيق، ومفيش أي مبلغ بيتحصّل أوتوماتيك.</p>
+      <label>${esc(t('checkout.name'))}<input type="text" name="name" placeholder="${esc(t('checkout.namePh'))}" value="${esc(buyer.name || '')}" autocomplete="name"></label>
+      <label>${esc(t('checkout.phone'))}<input type="tel" name="phone" placeholder="01xxxxxxxxx" value="${esc(buyer.phone || '')}" inputmode="tel" dir="ltr"></label>
+      <label>${esc(t('pay.ref'))}<input type="text" name="ref" placeholder="${esc(t('pay.refPh'))}" dir="ltr" autocomplete="off"></label>
+      <p class="form-note">${esc(t('pay.noCards'))}</p>
     </form>
     <p class="code-result" hidden></p>
     <div class="actions">
-      <button type="button" class="btn primary" data-sendorder="${esc(kind)}:${esc(id)}">أرسل الطلب للفريق</button>
-      <a class="btn" href="#/checkout/${esc(kind)}/${esc(id)}">رجوع</a>
+      <button type="button" class="btn primary" data-sendorder="${esc(kind)}:${esc(id)}">${esc(t('pay.sendOrder'))}</button>
+      <a class="btn" href="#/checkout/${esc(kind)}/${esc(id)}">${esc(t('common.back'))}</a>
     </div>
   </section>`;
 }
@@ -873,27 +873,27 @@ function ordersPage() {
     const list = store.get('gu.orders', []);
     if (!list.length) {
         return `
-  <section class="head"><h1>طلباتي</h1><p class="intro">مفيش طلبات على الجهاز ده.</p></section>
-  <div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div>`;
+  <section class="head"><h1>${esc(t('orders.title'))}</h1><p class="intro">${esc(t('orders.none'))}</p></section>
+  <div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a></div>`;
     }
     return `
   <section class="head">
-    <h1>طلباتي</h1>
+    <h1>${esc(t('orders.title'))}</h1>
     <p class="fact">${count(list.length, ORDER_WORD)}</p>
-    <p class="intro">الطلب بيفضل «قيد المراجعة» لحد ما الفريق يأكد التحويل ويبعتلك كود التفعيل. مفيش تفعيل تلقائي.</p>
+    <p class="intro">${esc(t('orders.intro'))}</p>
   </section>
   <div class="list">
     ${list.slice().reverse().map((o) => `<div class="ordercard">
-      <div class="ordercard-top"><b>${esc(o.title)}</b><span class="tag ${o.status === 'pending' ? '' : 'ready'}">${o.status === 'pending' ? 'قيد المراجعة' : 'مؤكد'}</span></div>
-      <p class="ordercard-meta">${esc(o.id)} · ${esc(o.amountText)} · ${esc(new Date(o.at).toLocaleDateString('ar-EG'))}</p>
-      <p class="ordercard-meta">مرجع التحويل: <bdi dir="ltr">${esc(o.ref || '—')}</bdi></p>
-      ${o.status === 'pending' ? `<div class="actions"><a class="btn" href="https://wa.me/201133149420?text=${encodeURIComponent('استفسار عن الطلب ' + o.id)}" target="_blank" rel="noopener">كلّم الفريق</a></div>` : ''}
+      <div class="ordercard-top"><b>${esc(o.title)}</b><span class="tag ${o.status === 'pending' ? '' : 'ready'}">${o.status === 'pending' ? esc(t('orders.pending')) : esc(t('orders.confirmed'))}</span></div>
+      <p class="ordercard-meta">${esc(o.id)} · ${esc(o.amountText)} · ${esc(new Date(o.at).toLocaleDateString(LOCALES[lang()] || 'ar-EG'))}</p>
+      <p class="ordercard-meta">${esc(t('orders.ref', { ref: o.ref || '—' }))}</p>
+      ${o.status === 'pending' ? `<div class="actions"><a class="btn" href="https://wa.me/201133149420?text=${encodeURIComponent(t('orders.contactText', { id: o.id }))}" target="_blank" rel="noopener">${esc(t('orders.contactTeam'))}</a></div>` : ''}
     </div>`).join('')}
   </div>
   <section class="block">
-    <h2>فعّل الاشتراك</h2>
-    <p class="para">لما يوصلك كود التفعيل من الفريق، اكتبه في صفحة الاشتراك.</p>
-    <div class="actions"><a class="btn primary" href="#/subscribe">صفحة الاشتراك</a></div>
+    <h2>${esc(t('orders.activateTitle'))}</h2>
+    <p class="para">${esc(t('orders.activateBody'))}</p>
+    <div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('orders.subPage'))}</a></div>
   </section>`;
 }
 
