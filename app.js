@@ -2056,6 +2056,16 @@ function renderGate() {
     if (inn) inn.addEventListener('click', () => { gate.mode = 'signin'; gate.err = ''; renderGate(); });
 }
 
+// قراءة ملف الحساب: محاولتين، والفشل معناه "معرفناش" مش "مفيش بلد".
+async function readProfile(uid) {
+    for (let i = 0; i < 2; i++) {
+        const prof = await loadProfile(uid).catch(() => null);
+        if (prof) return prof;
+        if (i === 0) await new Promise((r) => setTimeout(r, 700));
+    }
+    return null;
+}
+
 function openApp() {
     document.body.classList.remove('gated');
     render();
@@ -2090,8 +2100,9 @@ async function onGateSubmit(ev) {
             await saveCountry(gate.user.uid, country);
             gate.country = country;
         } else {
-            const prof = await loadProfile(gate.user.uid).catch(() => null);
-            gate.country = prof && prof.country ? prof.country : null;
+            const prof = await readProfile(gate.user.uid);
+            if (!prof) { gate.busy = false; gate.err = t('auth.generic'); renderGate(); return; }
+            gate.country = prof.country || null;
         }
         gate.busy = false;
         if (!gate.country) { renderGate(); return; }
@@ -2111,8 +2122,9 @@ async function bootGate() {
     try { s = await restoreSession(); } catch (e) { return; }
     if (!s || !s.user || gate.user) return;
     gate.user = s.user;
-    const prof = await loadProfile(s.user.uid).catch(() => null);
-    gate.country = prof && prof.country ? prof.country : null;
+    const prof = await readProfile(s.user.uid);
+    if (!prof) return; // القراءة فشلت: البوابة تفضل زي ما هي، ومفيش سؤال عن البلد
+    gate.country = prof.country || null;
     if (gate.country) {
         state.accountCountry = gate.country;
         openApp();
