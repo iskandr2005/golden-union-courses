@@ -1116,13 +1116,13 @@ function seriesPage(id) {
   ${planBanner()}
   <section class="block">
     <div class="actions">
-      <a class="btn primary" href="#/c/${s.id}/e/1">ابدأ الحلقة الأولى (مجانية)</a>
-      <a class="btn" href="#/subscribe">${open ? 'اشتراكك شغال' : 'افتح الكورس كامل'}</a>
+      <a class="btn primary" href="#/c/${s.id}/e/1">${esc(t('series.startFirst'))}</a>
+      <a class="btn" href="#/subscribe">${open ? esc(t('series.active')) : esc(t('series.openFull'))}</a>
     </div>
-    <p class="note">كل حلقة بموضوعها وشابتراتها وتوقيتاتها. الشباتر بتتقرا قبل الاشتراك، والفيديو بيفتح بالاشتراك (أول حلقة مفتوحة للكل).</p>
+    <p class="note">${esc(t('series.note'))}</p>
   </section>
   <section class="block">
-    <h2>الحلقات</h2>
+    <h2>${esc(t('series.episodes'))}</h2>
     <ol class="eplist">
       ${s.episodes.map((e) => {
         const isOpen = epOpen(s, e);
@@ -1130,14 +1130,14 @@ function seriesPage(id) {
         <span class="epnum">${e.n}</span>
         <span class="epbody">
           <span class="eptitle">${esc(e.title)}</span>
-          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${epLive(s, e) ? '<span class="tag ready">فيديو متاح</span>' : epVideo(s, e) ? '<span class="tag soon">مجدول</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : `<span class="tag">${esc(t('course.bySub'))}</span>`}</span>
+          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${epLive(s, e) ? `<span class="tag ready">${esc(t('series.live'))}</span>` : epVideo(s, e) ? `<span class="tag soon">${esc(t('series.scheduled'))}</span>` : `<span class="tag soon">${esc(t('series.soon'))}</span>`}${epFree(e) ? `<span class="tag free">${esc(t('series.free'))}</span>` : isOpen ? `<span class="tag">${esc(t('series.open'))}</span>` : `<span class="tag">${esc(t('course.bySub'))}</span>`}</span>
           <span class="eptopic">${esc(e.topic)}</span>
         </span>
       </a></li>`;
       }).join('')}
     </ol>
   </section>
-  <a class="back" href="#/s/${s.section}">كل كورسات ${esc(sectionTitle(s.section))}</a>`;
+  <a class="back" href="#/s/${s.section}">${esc(t('series.backAll', { field: sectionTitle(s.section) }))}</a>`;
 }
 
 function episodePage(id, n) {
@@ -1155,39 +1155,39 @@ function episodePage(id, n) {
     let player;
     if (!open) {
         player = `<div class="player-state locked">
-        <p class="ps-title">الحلقة دي بتفتح بالاشتراك</p>
-        <p>أول حلقة في كل كورس مجانية بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
-        <div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/c/${s.id}/e/1">افتح الحلقة المجانية</a></div>
+        <p class="ps-title">${esc(t('ep.lockedTitle'))}</p>
+        <p>${esc(t('ep.lockedBody'))}</p>
+        <div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a><a class="btn" href="#/c/${s.id}/e/1">${esc(t('ep.openFree'))}</a></div>
       </div>`;
     } else if (playable) {
         player = `<div class="player" id="player" data-video="${esc(vid.id)}">
         <button class="player-poster" type="button" data-play>
           <span class="pp-play">▶</span>
-          <span class="pp-label">شغّل الحلقة</span>
-          <span class="pp-meta">${esc(ep.dur)} · يوتيوب</span>
+          <span class="pp-label">${esc(t('ep.play'))}</span>
+          <span class="pp-meta">${esc(ep.dur)} · YouTube</span>
         </button>
       </div>`;
     } else if (vid) {
         player = `<div class="player-state soon">
-        <p class="ps-title">الحلقة دي مجدولة على يوتيوب</p>
-        <p>بتنزل ${esc(fmtMoment(vid.at))}، وهتفتح هنا لوحدها في نفس اللحظة. مش محتاج تعمل حاجة.</p>
+        <p class="ps-title">${esc(t('ep.schedTitle'))}</p>
+        <p>${esc(t('ep.schedBody', { when: fmtMoment(vid.at) }))}</p>
       </div>`;
     } else {
         player = `<div class="player-state soon">
-        <p class="ps-title">الحلقة دي لسه مش مرفوعة على يوتيوب</p>
-        <p>الشغل عليها جاهز: الموضوع والشابترات بتوقيتاتها تحت. أول ما الفيديو يترفع هيشتغل هنا في نفس المكان، ومش محتاج تعمل حاجة.</p>
+        <p class="ps-title">${esc(t('ep.soonTitle'))}</p>
+        <p>${esc(t('ep.soonBody'))}</p>
       </div>`;
     }
     return `
   <section class="head">
     <h1>${esc(ep.title)}</h1>
-    <p class="fact">${esc(s.title)} · حلقة ${ep.n} من ${s.episodes.length} · ${esc(ep.dur)}${open ? '' : ' · بالاشتراك'}</p>
+    <p class="fact">${esc(s.title)} · ${esc(t('ep.of', { n: ep.n, total: s.episodes.length }))} · ${esc(ep.dur)}${open ? '' : esc(t('ep.lockedTag'))}</p>
     <p class="intro">${esc(ep.topic)}</p>
   </section>
   ${player}
   <section class="block">
-    <h2>الشابترات</h2>
-    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو، بتقدر تعرف محتوى الحلقة كامل قبل ما تفتحها.'}</p>
+    <h2>${esc(t('ep.chapters'))}</h2>
+    <p class="note">${playable ? esc(t('lesson.chapHintPlay')) : esc(t('ep.chapHintTimes'))}</p>
     <ol class="chapters">
       ${ep.chapters.map(([t, label]) => `<li>${playable
         ? `<button class="chap" type="button" data-seek="${secOf(t)}"><span class="ct">${esc(t)}</span><span class="cl">${esc(label)}</span></button>`
@@ -1195,13 +1195,13 @@ function episodePage(id, n) {
     </ol>
   </section>
   <section class="block">
-    <h2>تنقّل</h2>
+    <h2>${esc(t('ep.nav'))}</h2>
     <div class="actions">
-      ${prev ? `<a class="btn" href="#/c/${s.id}/e/${prev.n}">الحلقة السابقة</a>` : ''}
-      ${next ? `<a class="btn primary" href="#/c/${s.id}/e/${next.n}">الحلقة اللي بعدها</a>` : ''}
+      ${prev ? `<a class="btn" href="#/c/${s.id}/e/${prev.n}">${esc(t('ep.prev'))}</a>` : ''}
+      ${next ? `<a class="btn primary" href="#/c/${s.id}/e/${next.n}">${esc(t('ep.next'))}</a>` : ''}
     </div>
   </section>
-  <a class="back" href="#/c/${s.id}">كل حلقات ${esc(s.title)}</a>`;
+  <a class="back" href="#/c/${s.id}">${esc(t('ep.backAll', { series: s.title }))}</a>`;
 }
 
 function initEpisode() {
