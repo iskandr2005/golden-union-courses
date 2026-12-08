@@ -2040,7 +2040,7 @@ app.addEventListener('submit', (e) => {
 
 // ---------- بوابة التسجيل ----------
 // مفيش أي واجهة قبل الحساب: التطبيق بيقف على شاشة التسجيل، والبلد جزء من التسجيل.
-const gate = { ready: false, user: null, country: null, mode: 'signup', err: '', busy: false };
+const gate = { ready: false, user: null, country: null, mode: 'signup', err: '', busy: false, unknownProfile: false };
 
 function countryOptions(selected) {
     const list = countries.slice().sort((a, b) => a.ar.localeCompare(b.ar, 'ar'));
@@ -2049,7 +2049,8 @@ function countryOptions(selected) {
 }
 
 function renderGate() {
-    const needsCountry = !!(gate.user && !gate.country);
+    // سؤال البلد بيظهر بس لما نكون قارنا ملف الحساب فعلاً ولقيناه من غير بلد.
+    const needsCountry = !!(gate.user && !gate.country && !gate.unknownProfile);
     const isUp = gate.mode === 'signup';
     document.body.classList.add('gated');
     app.innerHTML = `
@@ -2063,7 +2064,9 @@ function renderGate() {
       <button type="button" class="accttab${isUp ? '' : ' on'}" id="gateIn" role="tab" aria-selected="${!isUp}">${esc(t('account.signin'))}</button>
     </div>`}
     ${gate.err ? `<p class="acctmsg err">${esc(gate.err)}</p>` : ''}
-    <form id="gateForm" class="acctform" novalidate>
+    ${gate.unknownProfile ? `<p class="acctmsg err">${esc(t('auth.profileFail'))}</p>
+    <div class="actions"><button class="btn primary" type="button" id="gateRetry">${esc(t('common.retry'))}</button></div>` : ''}
+    <form id="gateForm" class="acctform" novalidate${gate.unknownProfile ? ' hidden' : ''}>
       ${(!needsCountry && isUp) ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
       ${needsCountry ? '' : `<label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
       <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>`}
@@ -2080,6 +2083,8 @@ function renderGate() {
     if (up) up.addEventListener('click', () => { gate.mode = 'signup'; gate.err = ''; renderGate(); });
     const inn = document.getElementById('gateIn');
     if (inn) inn.addEventListener('click', () => { gate.mode = 'signin'; gate.err = ''; renderGate(); });
+    const retry = document.getElementById('gateRetry');
+    if (retry) retry.addEventListener('click', () => { gate.unknownProfile = false; bootGate(); });
 }
 
 // قراءة ملف الحساب: محاولتين، والفشل معناه "معرفناش" مش "مفيش بلد".
@@ -2144,28 +2149,36 @@ async function onGateSubmit(ev) {
 }
 
 async function bootGate() {
-    // البوابة بتظهر فورًا. استرجاع الجلسة بيكمل في الخلفية، عشان شبكة بطيئة
-    // أو SDK متأخر ما يسيبش الزائر قدام شاشة "ثانية واحدة" للأبد.
-    gate.ready = true;
+    // مفيش أي صفحة بتترسم قبل ما نعرف حالة الجلسة: شاشة تحميل محايدة بس،
+    // وكل خطوة ليها سقف زمني عشان ما نعلّقش على "ثانية واحدة" للأبد.
+    gate.ready = false;
+    gate.unknownProfile = false;
     render();
     let s = null;
-    try { s = await restoreSession(); } catch (e) { return; }
-    if (!s || !s.user || gate.user) return;
+    try { s = await withTimeout(restoreSession(), 8000); } catch (e) { s = null; }
+    gate.ready = true;
+    if (!s || !s.user) { render(); return; } // زائر من غير جلسة: البوابة على طول
     gate.user = s.user;
-    const prof = await readProfile(s.user.uid);
-    if (!prof) return; // القراءة فشلت: البوابة تفضل زي ما هي، ومفيش سؤال عن البلد
+    let prof = null;
+    try { prof = await withTimeout(readProfile(s.user.uid), 20000); } catch (e) { prof = null; }
+    if (!prof) { gate.unknownProfile = true; render(); return; } // فشل قراءة مش "مفيش بلد"
     gate.country = prof.country || null;
     if (gate.country) {
         state.accountCountry = gate.country;
         openApp();
     } else {
-        renderGate();
+        render();
     }
 }
 
 function render() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-    if (!gate.ready) { app.innerHTML = `<section class="head"><p class="intro">${esc(t('common.loading'))}</p></section>`; return; }
+    if (!gate.ready) {
+        // شاشة تحميل محايدة: مفيش صفحة ولا بوابة، والناف بار مخفي لحد ما نعرف الجلسة.
+        document.body.classList.add('gated');
+        app.innerHTML = `<section class="head"><p class="intro">${esc(t('common.loading'))}</p></section>`;
+        return;
+    }
     if (!gate.user || !gate.country) { renderGate(); return; }
     if (parts[0] !== 'unlock') licPending = null;
     if (parts[0] === 't' && parts[1] && fieldMeta[parts[1]] && !isLoaded(parts[1])) {
