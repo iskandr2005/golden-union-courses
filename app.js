@@ -562,36 +562,36 @@ function lessonPage(courseId, index) {
     const content = (lessonContent[course.id] || { lessons: [] }).lessons[index];
     const open = unlocked(course, index);
     const done = doneOf(course.id).includes(index);
-    const meta = `درس ${index + 1} من ${course.lessons.length}${lesson.stage ? ` · ${esc(lesson.stage)}` : ''}${content && content.minutes ? ` · ${content.minutes} دقيقة` : ''}${lesson.free ? ' · مجاني' : open ? ' · مفتوح باشتراكك' : ''}`;
+    const meta = `${esc(t('lesson.of', { i: index + 1, n: course.lessons.length }))}${lesson.stage ? ` · ${esc(lesson.stage)}` : ''}${content && content.minutes ? ` · ${t('dur.m', { m: content.minutes })}` : ''}${lesson.free ? esc(t('meta.free')) : open ? esc(t('meta.openSub')) : ''}`;
 
     if (!open) {
         return `
   <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
   <div class="lockbox">
-    <p class="lock-title">الدرس ده بيفتح بالاشتراك</p>
-    <p class="para">أول درس في الكورس مجاني بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
+    <p class="lock-title">${esc(t('lesson.lockedTitle'))}</p>
+    <p class="para">${esc(t('lesson.lockedBody2'))}</p>
     <div class="actions">
-      <a class="btn primary" href="#/subscribe">شوف الباقات</a>
-      <a class="btn" href="#/unlock">عندك كود؟</a>
-      <a class="btn" href="#/c/${course.id}/l/0">افتح الدرس المجاني</a>
+      <a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a>
+      <a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a>
+      <a class="btn" href="#/c/${course.id}/l/0">${esc(t('lesson.openFree'))}</a>
     </div>
   </div>
   <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
     }
 
     if (!content) {
-        const t = lesson.teaser || { intro: '', points: [], note: '' };
+        const ts = lesson.teaser || { intro: '', points: [], note: '' };
         return `
   <section class="head">
     <h1>${esc(lesson.title)}</h1>
     <p class="fact">${meta}</p>
-    ${t.intro ? `<p class="intro">${esc(t.intro)}</p>` : ''}
+    ${ts.intro ? `<p class="intro">${esc(ts.intro)}</p>` : ''}
   </section>
   <section class="block">
-    <h2>هتتعلم في الدرس ده</h2>
-    <ul class="bullets">${t.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+    <h2>${esc(t('lesson.learnHere'))}</h2>
+    <ul class="bullets">${ts.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
   </section>
-  <div class="note">الشرح الكامل للدرس ده بيتضاف بنفس شكل دروس مجال البرمجة. الدرس المجاني متاح دلوقتي كتعريف بالمحتوى.</div>
+  <div class="note">${esc(t('lesson.teaserNote'))}</div>
   <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
     }
 
@@ -600,7 +600,7 @@ function lessonPage(courseId, index) {
         <h2>${esc(b.h)}</h2>
         ${(b.p || []).map((p) => `<p class="para">${esc(p)}</p>`).join('')}
         ${b.list ? `<ul class="bullets">${b.list.map((li) => `<li>${esc(li)}</li>`).join('')}</ul>` : ''}
-        ${b.code ? `<div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div>` : ''}
+        ${b.code ? `<div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre><button type="button" class="copy" data-copy>${esc(t('common.copy'))}</button></div>` : ''}
         ${b.note ? `<p class="note">${esc(b.note)}</p>` : ''}
       </div>`).join('');
 
@@ -613,9 +613,9 @@ function lessonPage(courseId, index) {
         <p class="why" hidden>${esc(q.why)}</p>
       </div>`).join('');
 
-    const prev = index > 0 ? `<a class="btn" href="#/c/${course.id}/l/${index - 1}">الدرس السابق</a>` : '';
+    const prev = index > 0 ? `<a class="btn" href="#/c/${course.id}/l/${index - 1}">${esc(t('lesson.prev'))}</a>` : '';
     const next = index + 1 < course.lessons.length
-        ? (unlocked(course, index + 1) ? `<a class="btn primary" href="#/c/${course.id}/l/${index + 1}">الدرس الجاي</a>` : `<a class="btn primary" href="#/subscribe">افتح باقي الدروس</a>`)
+        ? (unlocked(course, index + 1) ? `<a class="btn primary" href="#/c/${course.id}/l/${index + 1}">${esc(t('lesson.nextBtn'))}</a>` : `<a class="btn primary" href="#/subscribe">${esc(t('lesson.openRest'))}</a>`)
         : '';
 
     return `
@@ -624,21 +624,21 @@ function lessonPage(courseId, index) {
     <p class="fact">${meta}</p>
   </section>
   <section class="block">
-    <h2>هتتعلم في الدرس ده</h2>
+    <h2>${esc(t('lesson.learnHere'))}</h2>
     <ul class="bullets">${content.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
   </section>
   ${blocks}
   ${content.practice ? `<div class="practice">
-    <h2>تمرين عملي</h2>
+    <h2>${esc(t('lesson.practice'))}</h2>
     <p class="para">${esc(content.practice.task)}</p>
     ${content.practice.steps ? `<ol class="steps">${content.practice.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
-    <details><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(content.practice.solution || '')}</code></pre><button type="button" class="copy" data-copy>نسخ</button></div></details>
+    <details><summary>${esc(t('lesson.showSolution'))}</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(content.practice.solution || '')}</code></pre><button type="button" class="copy" data-copy>${esc(t('common.copy'))}</button></div></details>
   </div>` : ''}
-  ${quiz ? `<section class="block"><h2>اختبر نفسك</h2>${quiz}</section>` : ''}
-  ${content.recap ? `<div class="recap"><h2>خلاصة الدرس</h2><ul class="bullets">${content.recap.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+  ${quiz ? `<section class="block"><h2>${esc(t('lesson.quiz'))}</h2>${quiz}</section>` : ''}
+  ${content.recap ? `<div class="recap"><h2>${esc(t('lesson.recap'))}</h2><ul class="bullets">${content.recap.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
   <section class="block">
     <div class="actions">
-      <button type="button" class="btn ${done ? '' : 'primary'}" data-done="${course.id}:${index}">${done ? '✓ الدرس مكتمل (اضغط للتراجع)' : 'علّم الدرس كمكتمل'}</button>
+      <button type="button" class="btn ${done ? '' : 'primary'}" data-done="${course.id}:${index}">${done ? esc(t('lesson.doneUndo')) : esc(t('lesson.doneMark'))}</button>
       ${prev}
       ${next}
     </div>
@@ -901,43 +901,43 @@ function ordersPage() {
 
 function developerPage() {
     const whatsapp = siteLinks.whatsapp.length
-        ? `<p class="para">واتساب: ${siteLinks.whatsapp.map((w) => `<a class="inline" href="${w.href}"><bdi>${esc(w.label)}</bdi></a>`).join(' · ')}</p>`
+        ? `<p class="para">${esc(t('dev.whatsapp'))} ${siteLinks.whatsapp.map((w) => `<a class="inline" href="${w.href}"><bdi>${esc(w.label)}</bdi></a>`).join(' · ')}</p>`
         : '';
     const phone = siteLinks.phone
-        ? `<p class="para">تليفون: <a class="inline" href="${siteLinks.phoneHref}"><bdi>${esc(siteLinks.phone)}</bdi></a></p>`
+        ? `<p class="para">${esc(t('dev.phone'))} <a class="inline" href="${siteLinks.phoneHref}"><bdi>${esc(siteLinks.phone)}</bdi></a></p>`
         : '';
     return `
   <section class="head">
     <h1>المهندس هاني وليد اسكندر</h1>
-    <p class="fact">مطوّر التطبيق</p>
-    <p class="intro">مؤسس Golden Union Group، ومدرّب الكورسات اللي في التطبيق.</p>
+    <p class="fact">${esc(t('dev.role'))}</p>
+    <p class="intro">${esc(t('dev.intro'))}</p>
   </section>
   <section class="block">
-    <h2>البيانات</h2>
+    <h2>${esc(t('dev.data'))}</h2>
     <dl class="facts">
-      <div><dt>الاسم</dt><dd>هاني وليد اسكندر</dd></div>
-      <div><dt>الدور</dt><dd>مؤسس Golden Union Group</dd></div>
-      <div><dt>${esc(t('course.field'))}</dt><dd>البرمجة والأمن السيبراني</dd></div>
-      <div><dt>الإشراف</dt><dd>إنتاج كورسات الشركة</dd></div>
+      <div><dt>${esc(t('dev.name'))}</dt><dd>هاني وليد اسكندر</dd></div>
+      <div><dt>${esc(t('dev.roleLabel'))}</dt><dd>${esc(t('dev.roleValue'))}</dd></div>
+      <div><dt>${esc(t('course.field'))}</dt><dd>${esc(t('dev.fieldsValue'))}</dd></div>
+      <div><dt>${esc(t('dev.supervision'))}</dt><dd>${esc(t('dev.supervisionValue'))}</dd></div>
     </dl>
-    <p class="para">الاسم بالإنجليزي: <bdi>Hany Walid Eskandar</bdi></p>
+    <p class="para">${esc(t('dev.nameEn', { name: 'Hany Walid Eskandar' }))}</p>
   </section>
   <section class="block">
-    <h2>عن المطوّر</h2>
-    <p class="para">هاني وليد اسكندر هو مؤسس Golden Union Group، شركة برمجيات وأمن سيبراني. اسمه موجود على الكورسات كمدرّب، وهو اللي بيشرف على إنتاج المحتوى اللي بيتنشر في التطبيق.</p>
+    <h2>${esc(t('dev.about'))}</h2>
+    <p class="para">${esc(t('dev.aboutBody'))}</p>
   </section>
   <section class="block">
-    <h2>المجالات اللي بيشرف عليها</h2>
+    <h2>${esc(t('dev.supervisedFields'))}</h2>
     <ul class="bullets">${sections.map((s) => `<li>${esc(s.title)}: ${count(bySection(s.id).length, COURSE_WORD)}</li>`).join('')}</ul>
   </section>
   <section class="block">
-    <h2>التواصل</h2>
+    <h2>${esc(t('dev.contact'))}</h2>
     ${phone}
     ${whatsapp}
     <div class="actions">
-      <a class="btn primary" href="${siteLinks.youtube}" target="_blank" rel="noopener">قناة اليوتيوب</a>
-      ${siteLinks.facebook ? `<a class="btn" href="${siteLinks.facebook}" target="_blank" rel="noopener">صفحة الفيسبوك</a>` : ''}
-      <a class="btn" href="#/subscribe">الاشتراك والتواصل</a>
+      <a class="btn primary" href="${siteLinks.youtube}" target="_blank" rel="noopener">${esc(t('dev.youtube'))}</a>
+      ${siteLinks.facebook ? `<a class="btn" href="${siteLinks.facebook}" target="_blank" rel="noopener">${esc(t('dev.facebook'))}</a>` : ''}
+      <a class="btn" href="#/subscribe">${esc(t('dev.subscribeContact'))}</a>
     </div>
   </section>`;
 }
