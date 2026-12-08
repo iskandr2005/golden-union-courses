@@ -10,7 +10,7 @@ import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 import { checkLicense, normKey } from './license.js';
 import { applyLang, setLang, lang, t, plural } from './i18n.js';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry } from './auth.js';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken } from './auth.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -129,6 +129,12 @@ function fmt(amount, cur = currency()) {
 // ومفيش مقارنة ولا مبدّل عملة: كل حساب بيشوف سوقه هو بس.
 const PRICES_HIDDEN = false;
 const pricesHidden = () => PRICES_HIDDEN;
+
+// الدروس المدفوعة اللي فيديوها على السيرفر بتاعنا مش على يوتيوب.
+// المفتاح هنا لازم يطابق اللي في الدالة، واللي مش مذكور بيفضل زي ما هو.
+const PREMIUM_LESSONS = { 'w-web:1': 'WEB-PREM-L1-U2-01' };
+const LESSON_FN = 'https://hczivoldoudojeybnnxr.supabase.co/functions/v1/lesson-url';
+const premiumKeyFor = (courseId, index) => PREMIUM_LESSONS[`${courseId}:${index}`] || null;
 
 function priceLine(amount) {
     if (PRICES_HIDDEN) return `<span class="price">—</span>`;
@@ -1450,7 +1456,9 @@ function trackLessonPage(field, unitId, lessonId) {
     ${lesson.summary ? `<p class="intro">${esc(lesson.summary)}</p>` : ''}
   </section>
   ${!open ? `<div class="player-state locked"><p class="ps-title">${esc(t('lesson.lockedTitle'))}</p><p>${esc(t('lesson.lockedBody'))}</p><div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a><a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a></div></div>` : ''}
-  ${open ? (lesson.video
+  ${open ? (premiumKeyFor(course.id, index)
+        ? `<div class="player" id="player" data-premium="${esc(premiumKeyFor(course.id, index))}"><button class="player-poster" type="button" data-premium-play><span class="pp-play">▶</span><span class="pp-label">${esc(t('lesson.play'))}</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
+        : lesson.video
         ? `<div class="player" id="player" data-video="${esc(lesson.video)}"><button class="player-poster" type="button" data-play><span class="pp-play">▶</span><span class="pp-label">${esc(t('lesson.play'))}</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
         : `<div class="player-state soon"><p class="ps-title">${esc(t('lesson.noVideoTitle'))}</p><p>${esc(t('lesson.noVideoBody'))}</p></div>`) : ''}
   ${(lesson.goals && lesson.goals.length) ? `<section class="block"><h2>${esc(t('lesson.goals'))}</h2><ul class="bullets">${lesson.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
@@ -2215,6 +2223,45 @@ function render() {
 
 window.addEventListener('hashchange', render);
 applyLang();
+// مشغّل الدرس المدفوع: بيطلب رابط موقّع من الدالة، وبيعرضه في مشغّل واحد.
+// لو الحساب مش مستحق، بيظهر قفل بسعر السوق اللي على الحساب ولينك الباقات.
+function wirePremiumPlayer() {
+    document.addEventListener('click', async (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-premium-play]') : null;
+        if (!btn) return;
+        const wrap = btn.closest('#player');
+        const key = wrap && wrap.dataset.premium;
+        if (!wrap || !key || wrap.dataset.busy) return;
+        wrap.dataset.busy = '1';
+        btn.disabled = true;
+        let res = null;
+        try {
+            const tok = await idToken();
+            if (!tok) throw new Error('no_token');
+            res = await fetch(LESSON_FN, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+                body: JSON.stringify({ lesson: key })
+            });
+        } catch (e) { res = null; }
+        let body = null;
+        try { body = res ? await res.json() : null; } catch (e) { body = null; }
+        if (res && res.ok && body && body.url) {
+            wrap.innerHTML = `<video class="player-frame" controls autoplay playsinline preload="metadata" src="${esc(body.url)}"></video>`;
+            wrap.classList.add('playing');
+            return;
+        }
+        const price = (() => { try { return fmt(market().plans.basic); } catch (e) { return ''; } })();
+        wrap.outerHTML = `<div class="player-state locked">
+      <p class="ps-title">${esc(t('lesson.lockedTitle'))}</p>
+      <p>${esc(t('lesson.lockedBody2'))}</p>
+      ${price ? `<p class="note">${esc(price)}</p>` : ''}
+      <div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a><a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a></div>
+    </div>`;
+    });
+}
+
+wirePremiumPlayer();
 bootGate();
 initLicense();
 

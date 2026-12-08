@@ -245,6 +245,14 @@ export async function resendVerify() {
 
 // ---------- بيانات الحساب ----------
 // البلد بيتحفظ مع الحساب مرة واحدة وقت التسجيل، ومش بيتقرا من المتصفح تاني.
+// توكن Firebase للمستخدم الحالي: بيتاخد لحظة الاستخدام، ومش بيتخزن في أي مكان.
+export async function idToken() {
+    await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return null;
+    try { return await u.getIdToken(); } catch (e) { return null; }
+}
+
 export async function loadProfile(uid) {
     await initAuth();
     const mod = await import(`${SDK}firebase-firestore.js`);
