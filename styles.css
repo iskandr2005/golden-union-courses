@@ -714,3 +714,8 @@ div.chap { cursor: default; }
 .sol summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--teal); padding: 6px 0; }
 .sol .codebox { margin-top: 8px; }
 .lessonrow .lmeta { font-size: 12px; color: var(--ink2); }
+.banner.bad { border-color: #e0b3a8; background: #fdf4f1; }
+.banner.bad span { color: #7d2a1c; }
+.codeform input { flex: 1 1 auto; min-width: 0; }
+.codeform button[disabled] { opacity: .6; }
+.codeform button { flex: 0 0 auto; white-space: nowrap; min-width: 84px; }

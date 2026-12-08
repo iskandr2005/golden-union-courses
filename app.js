@@ -8,6 +8,7 @@ import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, all
 import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js';
 import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
+import { checkLicense, normKey } from './license.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -183,6 +184,67 @@ function planLabel(p) {
     return base;
 }
 
+// ---------- التفعيل بكود الشراء ----------
+// المنتج الواحد في المتجر بيفتح باقة واحدة. لما يبقى فيه أكتر من منتج، الدالة
+// لازم ترجّع product_id عشان نعرف كل كود بيفتح إيه.
+const LICENSED_PLAN = { tier: 'pro', field: 'ALL' };
+const LICENSE_MONTHS = 12;
+
+let licPending = null;
+const licStored = () => store.get('gu.lic', null);
+const revokeInfo = () => store.get('gu.revoke', null);
+const maskKey = (k) => (k ? `${String(k).slice(0, 2)}••••${String(k).slice(-4)}` : '');
+const LOCK_AR = {
+    refunded: 'الكود اتعمله استرداد',
+    chargeback: 'الدفعة اترجعت من البنك',
+    disabled: 'الكود اتوقف',
+    invalid: 'الكود مش موجود عندنا'
+};
+
+function planUntil(stored) {
+    const now = new Date();
+    if (stored && stored.until && new Date(stored.until) > now) return stored.until;
+    const d = new Date(now);
+    d.setMonth(d.getMonth() + LICENSE_MONTHS);
+    return d.toISOString();
+}
+
+function lockFromLicense(key, reason) {
+    store.del('gu.plan');
+    store.set('gu.revoke', { reason, at: new Date().toISOString(), key: maskKey(key) });
+}
+
+// بتحفظ نتيجة المراجعة. مفيش قفل غير لما الدالة تقول صراحة إن الكود ملغي.
+// الشبكة أو خطأ من الدالة = الاشتراك اللي على الجهاز بيفضل شغال.
+function applyLicense(key, res) {
+    if (res.state === 'valid') {
+        const prev = licStored();
+        const plan = { tier: LICENSED_PLAN.tier, field: LICENSED_PLAN.field, until: planUntil(prev && prev.plan) };
+        store.set('gu.plan', plan);
+        store.set('gu.lic', { key, plan, activatedAt: (prev && prev.activatedAt) || new Date().toISOString(), verifiedAt: new Date().toISOString() });
+        store.del('gu.revoke');
+        return res.state;
+    }
+    if (res.state === 'refunded' || res.state === 'chargeback' || res.state === 'disabled') {
+        lockFromLicense(key, res.state);
+        return res.state;
+    }
+    // كود غلط: بنقفل بس لو كان على الجهاز كود متسجل قبل كده (يعني الكود اتمسح من المتجر).
+    if (res.state === 'invalid' && licStored()) { lockFromLicense(key, 'invalid'); return res.state; }
+    return res.state;
+}
+
+// إعادة الفحص كل ما التطبيق يتفتح، لو في كود محفوظ.
+function initLicense() {
+    const lic = licStored();
+    if (!lic || !lic.key) return;
+    const before = JSON.stringify(store.get('gu.plan', null));
+    checkLicense(lic.key).then((res) => {
+        applyLicense(lic.key, res);
+        if (JSON.stringify(store.get('gu.plan', null)) !== before) render();
+    }).catch(() => {});
+}
+
 function unlocked(course, index) {
     const lesson = course.lessons[index];
     if (!lesson) return false;
@@ -217,6 +279,10 @@ const BOOK_WORD = { one: 'كتاب واحد', two: 'كتابين', few: 'كتب'
 
 function planBanner(kind) {
     const p = planState();
+    const rev = revokeInfo();
+    if (!p && rev) {
+        return `<div class="banner bad"><span>اشتراكك اتقفل: ${esc(LOCK_AR[rev.reason] || 'الكود ملغي')}. لو ده مش صح، كلّمنا على واتساب.</span><a class="inline" href="#/unlock">جرّب الكود تاني</a></div>`;
+    }
     if (kind === 'track' && !p) {
         return `<div class="banner"><span>المسار الكامل بيفتح بالاشتراك. المستويات والوحدات والامتحانات بتشوفهم من غير اشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
     }
@@ -437,6 +503,7 @@ function lessonPage(courseId, index) {
     <p class="para">أول درس في الكورس مجاني بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
     <div class="actions">
       <a class="btn primary" href="#/subscribe">شوف الباقات</a>
+      <a class="btn" href="#/unlock">عندك كود؟</a>
       <a class="btn" href="#/c/${course.id}/l/0">افتح الدرس المجاني</a>
     </div>
   </div>
@@ -576,6 +643,37 @@ function bookPage(id) {
   <a class="back" href="#/store">كل المكتبة</a>`;
 }
 
+function unlockPage() {
+    const lic = licStored();
+    const rev = revokeInfo();
+    const p = planState();
+    const waHref = `${siteLinks.whatsapp[0].href}?text=${encodeURIComponent('عايز أفعّل اشتراكي بكود الشراء')}`;
+    return `
+  <section class="head">
+    <h1>عندك كود؟</h1>
+    <p class="fact">تفعيل الاشتراك بكود الشراء</p>
+    <p class="intro">الكود بيوصلك في رسالة الشراء. اكتبه هنا وبيتأكد من السيرفر على طول، والاشتراك بيفتح على الجهاز ده.</p>
+  </section>
+  ${p ? `<div class="planstate">
+    <p class="planstate-title">اشتراكك شغال: ${esc(planLabel(p))}</p>
+    <p class="para">فعّال حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}${lic && lic.key ? ` · الكود ${esc(maskKey(lic.key))}` : ''}.</p>
+    <button type="button" class="btn" data-unplan>إزالة الاشتراك من الجهاز</button>
+  </div>` : ''}
+  ${rev && !p ? `<div class="banner bad"><span>آخر محاولة: ${esc(LOCK_AR[rev.reason] || 'الكود ملغي')}.</span></div>` : ''}
+  <form class="codeform" data-licenseform>
+    <input type="text" name="key" placeholder="كود الشراء" autocomplete="off" spellcheck="false" dir="ltr">
+    <button class="btn primary" type="submit">تفعيل</button>
+  </form>
+  <p class="code-result${licPending ? ' ' + licPending.cls : ''}" id="licState"${licPending ? '' : ' hidden'}>${licPending ? esc(licPending.text) : ''}</p>
+  <section class="block">
+    <h2>لو الكود مش راضي يشتغل</h2>
+    <p class="para">لو دافع وواقف عندك حاجة، ابعته لنا على واتساب مع رقم عملية الشراء وهنفعّله لك بإيدينا.</p>
+    <div class="actions"><a class="btn" href="${waHref}">كلّمنا على واتساب</a><a class="btn" href="#/subscribe">الباقات</a></div>
+  </section>
+  <p class="note">الاشتراك بيتخزن على الجهاز ده، وبيتراجع تلقائي كل ما تفتح التطبيق. لو النت وقع وقت المراجعة، الاشتراك بيفضل شغال.</p>
+  <a class="back" href="#/subscribe">رجوع للباقات</a>`;
+}
+
 function plansPage() {
     const p = planState();
     return `
@@ -602,6 +700,11 @@ function plansPage() {
         <div class="actions"><a class="btn primary" href="#/checkout/p/${esc(t.id)}">اختار ${esc(t.name)}</a></div>
       </div>`).join('')}
   </div>
+  <section class="block">
+    <h2>عندك كود شراء؟</h2>
+    <p class="para">لو اشتريت من المتجر ووصلك كود، اكتبه في صفحة التفعيل وبيتأكد من السيرفر على طول.</p>
+    <div class="actions"><a class="btn primary" href="#/unlock">فعّل بكود الشراء</a></div>
+  </section>
   <section class="block">
     <h2>فعّل اشتراكك بكود</h2>
     <p class="para">بعد ما التحويل يتأكد، الفريق بيبعتلك كود تفعيل. اكتبه هنا وهيفتح الدروس على الجهاز ده. مفيش تفعيل ذاتي: الكود بييجي من الفريق بعد مراجعة الدفع.</p>
@@ -1068,7 +1171,7 @@ function unitPage(field, unitId) {
       <div><dt>المحاولات</dt><dd>${rec ? rec.attempts.length : 0}</dd></div>
       <div><dt>الحالة</dt><dd>${passed ? 'عدّيت' : 'لسه'}</dd></div>
     </dl>
-    <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? 'أعد الامتحان' : 'ابدأ الامتحان'}</a>` : '<a class="btn primary" href="#/subscribe">اشترك عشان تمتحن</a>'}</div>` : '<p class="note">أسئلة الوحدة بتتضاف مع محتواها.</p>'}
+    <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? 'أعد الامتحان' : 'ابدأ الامتحان'}</a>` : '<a class="btn primary" href="#/subscribe">اشترك عشان تمتحن</a><a class="btn" href="#/unlock">عندك كود؟</a>'}</div>` : '<p class="note">أسئلة الوحدة بتتضاف مع محتواها.</p>'}
   </section>
   <a class="back" href="#/t/${field}">المسار</a>`;
 }
@@ -1103,7 +1206,7 @@ function trackLessonPage(field, unitId, lessonId) {
     <p class="fact">${esc(level.name)} · درس ${idx + 1} من ${unit.lessons.length}${hasVideo && lesson.minutes ? ` · ${lesson.minutes} دقيقة` : ''}</p>
     ${lesson.summary ? `<p class="intro">${esc(lesson.summary)}</p>` : ''}
   </section>
-  ${!open ? `<div class="player-state locked"><p class="ps-title">الدرس ده بيفتح بالاشتراك</p><p>الهيكل والأهداف والشباتر بتشوفهم من غير اشتراك.</p><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div></div>` : ''}
+  ${!open ? `<div class="player-state locked"><p class="ps-title">الدرس ده بيفتح بالاشتراك</p><p>الهيكل والأهداف والشباتر بتشوفهم من غير اشتراك.</p><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/unlock">عندك كود؟</a></div></div>` : ''}
   ${open ? (lesson.video
         ? `<div class="player" id="player" data-video="${esc(lesson.video)}"><button class="player-poster" type="button" data-play><span class="pp-play">▶</span><span class="pp-label">شغّل الدرس</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
         : `<div class="player-state soon"><p class="ps-title">فيديو الدرس لسه مش مرفوع</p><p>الشرح المكتوب والشباتر والتمرين تحت جاهزين، والفيديو هيشتغل هنا أول ما يترفع.</p></div>`) : ''}
@@ -1152,11 +1255,14 @@ const axisLabel = (a) => AXIS_AR[a] || a;
 
 // ورقة الامتحان: من بنك الأسئلة لو موجود، وإلا من أسئلة الوحدة المكتوبة.
 // كل محاولة بتسحب ورقة جديدة، ومفيش سؤال بيتكرر جوه المحاولة الواحدة.
+// البنك بيخدم امتحان المستوى (الوحدة اللي مفيهاش دروس) وإعادة محاولاته بس.
+// امتحان الوحدة بيفضل على أسئلته المكتوبة، لأن بنك المستوى فيه أسئلة من وحدات
+// الطالب لسه ماوصلش لها.
 function drawPaper(unit, embedded, pool) {
     const exam = unit.exam || {};
     const isAssessment = !unit.lessons || unit.lessons.length === 0;
     const axes = Array.isArray(exam.axis) ? exam.axis : exam.axis ? [exam.axis] : [];
-    if (pool && pool.length) {
+    if (pool && pool.length && isAssessment) {
         if (exam.blueprint) {
             const picked = [];
             Object.keys(exam.blueprint).forEach((ax) => {
@@ -1198,7 +1304,7 @@ function examPage(field, unitId) {
         return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">أسئلة الوحدة دي بتتضاف مع محتواها.</p></section><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
     }
     if (!fieldOpen(field)) {
-        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">الامتحان بيفتح بالاشتراك.</p></section><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
+        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">الامتحان بيفتح بالاشتراك.</p></section><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/unlock">عندك كود؟</a></div><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
     }
     const pass = passMarkOf(unit);
     if (examRun && examRun.field === field && examRun.unitId === unitId && examRun.done) {
@@ -1380,6 +1486,44 @@ function verifyResultHtml(r, code) {
         net: ['مش قادرين نتحقق دلوقتي', 'تعذر الوصول لسجل الشهادات. جرّب تاني بعد شوية.']
     }[r.reason] || ['مش قادرين نتحقق', 'حصل خطأ غير متوقع.'];
     return `<div class="verifycard ${r.reason === 'net' ? '' : 'bad'}"><p class="vtitle">${msg[0]}</p><p class="para">${msg[1]}</p></div>`;
+}
+
+const LIC_MSG = {
+    refunded: 'الكود ده ملغي: اتعمله استرداد، والاشتراك بيتقفل مع الاسترداد. لو ده مش صح كلّمنا على واتساب.',
+    chargeback: 'الدفعة دي اترجعت من البنك، فالاشتراك بيتقفل. لو ده مش صح كلّمنا على واتساب.',
+    disabled: 'الكود ده اتوقف من عندنا. كلّمنا على واتساب ونشوف إيه اللي حصل.',
+    invalid: 'الكود مش موجود عندنا أو مكتوب غلط. اتأكد إنك كتبته كامل زي ما وصلك في رسالة الشراء.',
+    retry: 'مش قادرين نتأكد من الكود دلوقتي، يمكن النت وقع. الاشتراك اللي على الجهاز شغال زي ما هو، وهنحاول تاني لوحده كل ما تفتح التطبيق.',
+    unconfigured: 'التفعيل الذاتي بالكود لسه بيتجهز. ابعته لنا على واتساب من تحت وهنفعّله لك على طول.'
+};
+
+async function handleLicenseSubmit(form) {
+    const box = document.getElementById('licState');
+    const show = (cls, text) => {
+        licPending = { cls: cls || '', text };
+        if (!box) return;
+        box.hidden = false;
+        box.className = `code-result${cls ? ' ' + cls : ''}`;
+        box.textContent = text;
+    };
+    const input = form.querySelector('input[name=key]');
+    const btn = form.querySelector('button[type=submit]');
+    const key = normKey(input.value);
+    if (!key) { show('bad', 'اكتب الكود الأول.'); return; }
+    show('', 'بنتأكد من الكود…');
+    if (btn) btn.disabled = true;
+    const res = await checkLicense(key);
+    if (btn) btn.disabled = false;
+    const state = applyLicense(key, res);
+    if (state === 'valid') {
+        const p = planState();
+        show('good', `تمام، الاشتراك اتفعّل${p ? ` (${planLabel(p)} حتى ${new Date(p.until).toLocaleDateString('ar-EG')})` : ''}. الدروس اتفتحت على الجهاز ده.`);
+        setTimeout(render, 1200);
+        return;
+    }
+    show('bad', LIC_MSG[state] || LIC_MSG.retry);
+    // بعد القفل بنعيد رسم الصفحة عشان بلوك «اشتراكك شغال» مايفضلش ظاهر وهو مش شغال.
+    if (state === 'refunded' || state === 'chargeback' || state === 'disabled' || (state === 'invalid' && revokeInfo())) render();
 }
 
 function submitExam(form) {
@@ -1583,6 +1727,12 @@ app.addEventListener('submit', (e) => {
         window.open(`https://wa.me/201133149420?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
         return;
     }
+    const licForm = e.target.closest('[data-licenseform]');
+    if (licForm) {
+        e.preventDefault();
+        handleLicenseSubmit(licForm);
+        return;
+    }
     const form = e.target.closest('[data-codeform]');
     if (!form) return;
     e.preventDefault();
@@ -1604,6 +1754,7 @@ app.addEventListener('submit', (e) => {
 
 function render() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (parts[0] !== 'unlock') licPending = null;
     if (parts[0] === 't' && parts[1] && fieldMeta[parts[1]] && !isLoaded(parts[1])) {
         app.innerHTML = `<section class="head"><h1>بنجهز المسار…</h1><p class="intro">ثانية واحدة.</p></section>`;
         loadTrack(parts[1]).then(render);
@@ -1624,6 +1775,8 @@ function render() {
         html = home();
     } else if (parts[0] === 'developer') {
         html = developerPage(); tab = 'developer';
+    } else if (parts[0] === 'unlock') {
+        html = unlockPage(); tab = 'subscribe';
     } else if (parts[0] === 'subscribe') {
         html = plansPage(); tab = 'subscribe';
     } else if (parts[0] === 'pay' && parts[1] && parts[2]) {
@@ -1687,6 +1840,7 @@ function render() {
 
 window.addEventListener('hashchange', render);
 render();
+initLicense();
 
 if ('serviceWorker' in navigator) {
     // لما نسخة جديدة تاخد التحكم، الصفحة بتعمل تحديث واحد عشان المستخدم يشوف أحدث نسخة.
