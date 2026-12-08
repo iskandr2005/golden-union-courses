@@ -1252,6 +1252,9 @@ function shuffle(list) {
 
 const AXIS_AR = { basics: 'الأساسيات', logic: 'المنطق', page: 'الصفحة', data: 'البيانات', states: 'الحالات', tools: 'الأدوات', mixed: 'أسئلة مركّبة' };
 const axisLabel = (a) => AXIS_AR[a] || a;
+// البنوك بتكتب المحور «mixed» أو «مركّب»، والاتنين نفس الحاجة.
+const MIXED_AXES = ['mixed', 'مركّب'];
+const isMixed = (q) => MIXED_AXES.indexOf(q.axis) >= 0;
 
 // ورقة الامتحان: من بنك الأسئلة لو موجود، وإلا من أسئلة الوحدة المكتوبة.
 // كل محاولة بتسحب ورقة جديدة، ومفيش سؤال بيتكرر جوه المحاولة الواحدة.
@@ -1276,9 +1279,9 @@ function drawPaper(unit, embedded, pool) {
         }
         if (isAssessment) {
             const total = Math.min(exam.draw || embedded.length || 40, pool.length);
-            const mixed = pool.filter((q) => q.axis === 'mixed');
+            const mixed = pool.filter(isMixed);
             const mixedCount = Math.min(mixed.length, Math.round(total * 0.25));
-            const others = Array.from(new Set(pool.map((q) => q.axis).filter((a) => a && a !== 'mixed')));
+            const others = Array.from(new Set(pool.map((q) => q.axis).filter((a) => a && !isMixed({ axis: a }))));
             const picked = shuffle(mixed).slice(0, mixedCount);
             let left = total - mixedCount;
             const per = others.length ? Math.floor(left / others.length) : 0;
@@ -1290,7 +1293,10 @@ function drawPaper(unit, embedded, pool) {
             if (picked.length) return shuffle(picked);
         }
     }
-    return shuffle(embedded).slice(0, exam.draw || Math.min(embedded.length, 12));
+    // امتحان المستوى هو ورقة الشهادة: كل أسئلته (40) في الجلسة الواحدة.
+    // امتحان الوحدة قصير (12) لأنه نقطة مراجعة على وحدة واحدة.
+    const size = isAssessment ? (exam.draw || embedded.length) : (exam.draw || Math.min(embedded.length, 12));
+    return shuffle(embedded).slice(0, size);
 }
 
 function examPage(field, unitId) {

@@ -1,4 +1,4 @@
-const CACHE = 'gu-courses-v16';
+const CACHE = 'gu-courses-v18';
 const ASSETS = [
   './',
   './index.html',
