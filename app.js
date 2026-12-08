@@ -5,6 +5,8 @@ import { plans, planById, markets, marketOf, currencies, payment, checkoutNote }
 import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
 import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
+import { trackOf, premiumTracks, findUnit, trackTotals, passMarkOf, levelName } from './tracks.js';
+import { verifyCode, codeLabel, normCode } from './certs.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -27,6 +29,9 @@ const courseById = (id) => courses.find((c) => c.id === id);
 // ---------- الحلقات ----------
 const EP_WORD = { one: 'حلقة واحدة', two: 'حلقتين', few: 'حلقات', many: 'حلقة' };
 const CHAP_WORD = { one: 'شابتر واحد', two: 'شابترين', few: 'شباتر', many: 'شابتر' };
+const LEVEL_WORD = { one: 'مستوى واحد', two: 'مستويين', few: 'مستويات', many: 'مستوى' };
+const UNIT_WORD = { one: 'وحدة واحدة', two: 'وحدتين', few: 'وحدات', many: 'وحدة' };
+const QUESTION_WORD = { one: 'سؤال واحد', two: 'سؤالين', few: 'أسئلة', many: 'سؤال' };
 const fmtDur = (sec) => {
     const h = Math.floor(sec / 3600);
     const m = Math.round((sec % 3600) / 60);
@@ -203,8 +208,11 @@ const FIELD_WORD = { one: 'مجال واحد', two: 'مجالين', few: 'مجا
 const LESSON_WORD = { one: 'درس واحد', two: 'درسين', few: 'دروس', many: 'درس' };
 const BOOK_WORD = { one: 'كتاب واحد', two: 'كتابين', few: 'كتب', many: 'كتاب' };
 
-function planBanner() {
+function planBanner(kind) {
     const p = planState();
+    if (kind === 'track' && !p) {
+        return `<div class="banner"><span>المسار الكامل بيفتح بالاشتراك. المستويات والوحدات والامتحانات بتشوفهم من غير اشتراك.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`;
+    }
     const pending = store.get('gu.orders', []).filter((o) => o.status === 'pending');
     if (!p && pending.length) {
         return `<div class="banner"><span>عندك طلب قيد المراجعة (${esc(pending[pending.length - 1].id)}). الاشتراك بيفتح بعد تأكيد التحويل.</span><a class="inline" href="#/orders">تفاصيل الطلب</a></div>`;
@@ -233,6 +241,19 @@ function home() {
     <div class="actions">
       <a class="btn primary" href="#/s/dev">ابدأ مجال البرمجة</a>
       <a class="btn" href="#/store">مكتبة الكتب</a>
+    </div>
+  </section>
+  <section class="block">
+    <h2>المسارين</h2>
+    <div class="grid">
+      <a class="card" href="#/tracks">
+        <span class="card-head"><span class="card-title">المسار الكامل</span><span class="card-count">مدفوع</span></span>
+        <span class="card-blurb">من الصفر للاحتراف: مستويات ووحدات ودروس وامتحان في آخر كل وحدة، وشهادة بكود تحقق.</span>
+      </a>
+      <a class="card" href="#/s/dev">
+        <span class="card-head"><span class="card-title">المسار المجاني</span><span class="card-count">${count(eps, EP_WORD)}</span></span>
+        <span class="card-blurb">الحلقات الأساسية، مفتوحة للكل، نفس اللي بينزل على يوتيوب.</span>
+      </a>
     </div>
   </section>
   <section class="block">
@@ -309,6 +330,18 @@ function sectionPage(id) {
     </div>
   </section>` : ''}
   ${labs.filter((l) => l.section === id).map((l) => `<a class="lab-entry" href="#/lab/${l.id}"><strong>${esc(l.title)}</strong><span>${esc(l.summary)}</span></a>`).join('')}
+  ${trackOf(id) ? `<section class="block">
+    <h2>المسار الكامل</h2>
+    ${(() => {
+      const t = trackOf(id);
+      const tot = trackTotals(t);
+      return `<a class="course" href="#/t/${id}">
+        <span class="course-title">${esc(t.title)}</span>
+        <span class="course-meta"><span class="tag">${count(t.levels.length, LEVEL_WORD)}</span><span>${count(tot.units, UNIT_WORD)}</span>${tot.ready ? '<span class="tag ready">شغال</span>' : '<span class="tag soon">المحتوى قيد الإنتاج</span>'}</span>
+        <span class="course-summary">مستويات بالترتيب، امتحان في آخر كل وحدة، وشهادة بكود تحقق.</span>
+      </a>`;
+    })()}
+  </section>` : ''}
   ${fieldBooks.length ? `<section class="block">
     <h2>كتب المجال</h2>
     <div class="bookgrid">${fieldBooks.map(bookCard).join('')}</div>
@@ -839,6 +872,374 @@ function initEpisode() {
     });
 }
 
+// ---------- تقدّم المتعلّم (على الجهاز) ----------
+function progOf(field) {
+    return store.get(`gu.prog.${field}`, { lessons: {}, exams: {} });
+}
+function setProg(field, p) {
+    store.set(`gu.prog.${field}`, p);
+    return p;
+}
+function lessonDone(field, unitId, lessonId) {
+    return !!progOf(field).lessons[`${unitId}:${lessonId}`];
+}
+function toggleLesson(field, unitId, lessonId) {
+    const p = progOf(field);
+    const key = `${unitId}:${lessonId}`;
+    if (p.lessons[key]) delete p.lessons[key]; else p.lessons[key] = Date.now();
+    return setProg(field, p);
+}
+function examRec(field, unitId) {
+    return progOf(field).exams[unitId] || null;
+}
+function unitPassed(field, unit) {
+    const rec = examRec(field, unit.id);
+    return !!(rec && rec.best >= passMarkOf(unit));
+}
+function unitDoneLessons(field, unit) {
+    return unit.lessons.filter((l) => lessonDone(field, unit.id, l.id)).length;
+}
+function levelStat(field, level) {
+    const units = level.units.length;
+    const passed = level.units.filter((u) => unitPassed(field, u)).length;
+    return { units, passed, done: units > 0 && passed === units };
+}
+function trackStat(field, track) {
+    const levels = track.levels.map((l) => ({ level: l, ...levelStat(field, l) }));
+    const units = levels.reduce((n, l) => n + l.units, 0);
+    const passed = levels.reduce((n, l) => n + l.passed, 0);
+    return { levels, units, passed, complete: units > 0 && passed === units };
+}
+
+// ---------- صفحات المسار الكامل ----------
+function tracksPage() {
+    const rows = sections.filter((s) => trackOf(s.id));
+    return `
+  <section class="head">
+    <h1>المسارات الكاملة</h1>
+    <p class="fact">${count(rows.length, FIELD_WORD)} · أربع مستويات لكل مجال</p>
+    <p class="intro">دي المسارات المدفوعة: من الصفر للاحتراف، خطوة بخطوة، بمستويات ووحدات ودروس وامتحان في آخر كل وحدة. كل امتحان بتعديه بيقرّبك من شهادة المستوى، وآخر المسار شهادة المجال بكود تحقق.</p>
+  </section>
+  <section class="block">
+    <h2>المجالات</h2>
+    <div class="list">
+      ${rows.map((s) => {
+        const t = trackOf(s.id);
+        const tot = trackTotals(t);
+        const st = trackStat(s.id, t);
+        return `<a class="course" href="#/t/${s.id}">
+        <span class="course-title">${esc(t.title)}</span>
+        <span class="course-meta"><span class="tag">${count(t.levels.length, LEVEL_WORD)}</span>${tot.ready ? `<span>${count(tot.units, UNIT_WORD)}</span><span class="tag ready">${st.passed} من ${tot.units} خلصوا</span>` : '<span class="tag soon">المحتوى قيد الإنتاج</span>'}</span>
+        <span class="course-summary">${esc(s.blurb)}</span>
+      </a>`;
+      }).join('')}
+    </div>
+    <p class="note">المحتوى بيتضاف وحدة وحدة. المسار المجاني (الحلقات) شغال بالكامل من صفحة كل مجال.</p>
+  </section>
+  <a class="back" href="#/">الرئيسية</a>`;
+}
+
+function trackPage(field) {
+    const s = sections.find((x) => x.id === field);
+    const t = trackOf(field);
+    if (!s || !t) return notFound();
+    const tot = trackTotals(t);
+    const st = trackStat(field, t);
+    const open = fieldOpen(field);
+    return `
+  <section class="head">
+    <h1>${esc(t.title)}</h1>
+    <p class="fact">${count(t.levels.length, LEVEL_WORD)}${tot.ready ? ` · ${count(tot.units, UNIT_WORD)} · ${count(tot.lessons, LESSON_WORD)} · ${count(tot.questions, QUESTION_WORD)}` : ' · المحتوى قيد الإنتاج'}</p>
+    <p class="intro">${esc(s.blurb)}</p>
+  </section>
+  ${tot.ready ? planBanner('track') : `<div class="banner"><span>محتوى المسار ده لسه في الإنتاج. الهيكل والمستويات والامتحانات جاهزة، والدروس بتتضاف أول ما توصل. المسار بيفتح بالاشتراك لما يجهز.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`}
+  <section class="block">
+    <h2>المستويات</h2>
+    <div class="levels">
+      ${st.levels.map(({ level, units, passed, done }) => `
+      <div class="levelcard">
+        <div class="levelhead">
+          <span class="levelname">${esc(level.name)}</span>
+          <span class="levelmeta">${units ? `${passed} من ${units} وحدة` : 'بيتضاف'}</span>
+        </div>
+        <div class="bar"><span style="width:${units ? Math.round((passed / units) * 100) : 0}%"></span></div>
+        ${units ? `<ul class="unitlist">
+          ${level.units.map((u, i) => {
+            const ok = unitPassed(field, u);
+            const lessons = u.lessons.length;
+            const doneLessons = unitDoneLessons(field, u);
+            return `<li><a class="unitrow${ok ? ' done' : ''}" href="#/t/${field}/u/${u.id}">
+              <span class="unitnum">${i + 1}</span>
+              <span class="unitbody">
+                <span class="unittitle">${esc(u.title)}</span>
+                <span class="unitmeta"><span>${count(lessons, LESSON_WORD)}</span><span>${count(u.exam ? u.exam.questions.length : 0, QUESTION_WORD)}</span>${ok ? '<span class="tag ready">الامتحان عدّى</span>' : doneLessons === lessons && lessons ? '<span class="tag">الامتحان فاضل</span>' : ''}</span>
+              </span>
+            </a></li>`;
+          }).join('')}
+        </ul>` : `<p class="note">وحدات المستوى ده بتتضاف أول ما محتواها يخلص.</p>`}
+        ${done ? `<div class="certline"><span class="tag ready">شهادة ${esc(level.name)} جاهزة</span>${open ? `<button class="btn small" type="button" data-cert-request data-field="${field}" data-level="${level.id}">اطلب الشهادة</button>` : `<a class="inline" href="#/subscribe">اشترك عشان تطلبها</a>`}</div>` : ''}
+      </div>`).join('')}
+    </div>
+  </section>
+  <section class="block">
+    <h2>شهادة المجال</h2>
+    <p class="para">${st.complete ? 'خلصت كل وحدات المجال وعدّيت امتحاناتها. شهادة المجال جاهزة للطلب، وبتطلع بكود تحقق أي حد يقدر يتأكد منه.' : `شهادة المجال بتطلع لما تخلص كل المستويات (${st.passed} من ${st.units} وحدة لحد دلوقتي).`}</p>
+    <div class="actions">
+      ${st.complete && open ? `<button class="btn primary" type="button" data-cert-request data-field="${field}" data-level="field">اطلب شهادة المجال</button>` : ''}
+      <a class="btn" href="#/verify">التحقق من شهادة</a>
+    </div>
+    <form class="certform" id="certForm" hidden>
+      <label class="field"><span>الاسم زي ما تحب يظهر على الشهادة</span><input id="certName" name="name" type="text" autocomplete="name" placeholder="الاسم بالكامل" required></label>
+      <p class="note">الاسم ده هو اللي بيتسجل في سجل الشهادات، وهو اللي هيظهر لأي حد بيتحقق من الكود.</p>
+      <div class="actions"><button class="btn primary" type="submit">أرسل الطلب على واتساب</button></div>
+    </form>
+  </section>
+  <a class="back" href="#/s/${field}">المجال</a>`;
+}
+
+function unitPage(field, unitId) {
+    const s = sections.find((x) => x.id === field);
+    const t = trackOf(field);
+    const found = t ? findUnit(t, unitId) : null;
+    if (!found) return notFound();
+    const { level, unit } = found;
+    const open = fieldOpen(field);
+    const rec = examRec(field, unitId);
+    const pass = passMarkOf(unit);
+    const passed = unitPassed(field, unit);
+    const questions = unit.exam ? unit.exam.questions.length : 0;
+    return `
+  <section class="head">
+    <h1>${esc(unit.title)}</h1>
+    <p class="fact">${esc(t.title)} · ${esc(level.name)} · ${count(unit.lessons.length, LESSON_WORD)}</p>
+  </section>
+  <section class="block">
+    <h2>دروس الوحدة</h2>
+    <ul class="lessonlist">
+      ${unit.lessons.map((l, i) => {
+        const done = lessonDone(field, unit.id, l.id);
+        return `<li>
+        <button class="lessonrow${done ? ' done' : ''}" type="button" data-lesson="${unit.id}:${l.id}" data-field="${field}"${open ? '' : ' disabled'}>
+          <span class="lnum">${done ? '✓' : i + 1}</span>
+          <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${l.minutes ? `${l.minutes} دقيقة` : ''}${l.kind === 'video' ? ' · فيديو' : ''}</span></span>
+        </button></li>`;
+      }).join('')}
+    </ul>
+    ${open ? '' : '<p class="note">الوحدات والدروس بتفتح بالاشتراك. الهيكل والتقدّم بتشوفهم من غير اشتراك.</p>'}
+  </section>
+  <section class="block">
+    <h2>امتحان الوحدة</h2>
+    ${questions ? `<p class="para">${count(questions, QUESTION_WORD)} · النجاح من ${pass}% · بيتصحح على طول وبتشوف كل سؤال وليه صح أو غلط.</p>
+    <dl class="facts">
+      <div><dt>أفضل نتيجة</dt><dd>${rec ? rec.best + '%' : '—'}</dd></div>
+      <div><dt>المحاولات</dt><dd>${rec ? rec.attempts.length : 0}</dd></div>
+      <div><dt>الحالة</dt><dd>${passed ? 'عدّيت' : 'لسه'}</dd></div>
+    </dl>
+    <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? 'أعد الامتحان' : 'ابدأ الامتحان'}</a>` : '<a class="btn primary" href="#/subscribe">اشترك عشان تمتحن</a>'}</div>` : '<p class="note">أسئلة الوحدة بتتضاف مع محتواها.</p>'}
+  </section>
+  <a class="back" href="#/t/${field}">المسار</a>`;
+}
+
+let examRun = null;
+
+function examPage(field, unitId) {
+    const t = trackOf(field);
+    const found = t ? findUnit(t, unitId) : null;
+    if (!found) return notFound();
+    const { unit } = found;
+    const bank = (unit.exam && unit.exam.questions) || [];
+    if (!bank.length) {
+        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">أسئلة الوحدة دي بتتضاف مع محتواها.</p></section><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
+    }
+    if (!fieldOpen(field)) {
+        return `<section class="head"><h1>امتحان ${esc(unit.title)}</h1><p class="intro">الامتحان بيفتح بالاشتراك.</p></section><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div><a class="back" href="#/t/${field}/u/${unitId}">رجوع للوحدة</a>`;
+    }
+    const pass = passMarkOf(unit);
+    if (examRun && examRun.field === field && examRun.unitId === unitId && examRun.done) {
+        return examReview(field, unit, examRun);
+    }
+    if (!examRun || examRun.field !== field || examRun.unitId !== unitId || examRun.done) {
+        const picked = bank.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(bank.length, 12));
+        examRun = { field, unitId, pass, questions: picked, answers: picked.map(() => null), done: false };
+    }
+    const run = examRun;
+    return `
+  <section class="head">
+    <h1>امتحان ${esc(unit.title)}</h1>
+    <p class="fact">${count(run.questions.length, QUESTION_WORD)} · النجاح من ${pass}%</p>
+    <p class="intro">جاوب على كل الأسئلة وبعدين سلّم. التصحيح فوري، وبتشوف كل سؤال وليه صح أو غلط.</p>
+  </section>
+  <form id="examForm" class="examform">
+    ${run.questions.map((q, qi) => `
+    <fieldset class="qcard">
+      <legend class="qtext"><span class="qnum">${qi + 1}</span> ${esc(q.text)}</legend>
+      ${q.options.map((opt, oi) => `<label class="opt"><input type="radio" name="q${qi}" value="${oi}"><span>${esc(opt)}</span></label>`).join('')}
+    </fieldset>`).join('')}
+    <div class="actions"><button class="btn primary" type="submit" data-exam-submit>سلّم الامتحان</button><a class="btn" href="#/t/${field}/u/${unitId}">إلغاء</a></div>
+  </form>`;
+}
+
+function examReview(field, unit, run) {
+    const correct = run.questions.filter((q, i) => run.answers[i] === q.answer).length;
+    const score = Math.round((correct / run.questions.length) * 100);
+    const passed = score >= run.pass;
+    return `
+  <section class="head">
+    <h1>${passed ? 'عدّيت الامتحان' : 'الامتحان محتاج محاولة تانية'}</h1>
+    <p class="fact">${score}% · ${correct} من ${run.questions.length} صح · النجاح من ${run.pass}%</p>
+    <p class="intro">${passed ? 'الوحدة دي خلصت. اللي بعدها اتفتح في المسار.' : 'راجع الأسئلة تحت، وبعدها أعد المحاولة بأسئلة مخلوطة.'}</p>
+  </section>
+  <section class="block">
+    <h2>مراجعة الأسئلة</h2>
+    <ol class="review">
+      ${run.questions.map((q, i) => {
+        const mine = run.answers[i];
+        const ok = mine === q.answer;
+        return `<li class="revcard ${ok ? 'ok' : 'bad'}">
+        <p class="qtext"><span class="qnum">${i + 1}</span> ${esc(q.text)}</p>
+        <p class="revline"><span class="tag ${ok ? 'ready' : 'soon'}">${ok ? 'إجابتك صح' : 'إجابتك غلط'}</span></p>
+        ${ok ? '' : `<p class="revline">إجابتك: ${mine === null ? 'مجاوبتش' : esc(q.options[mine])}</p>`}
+        <p class="revline">الإجابة الصح: <b>${esc(q.options[q.answer])}</b></p>
+        ${q.why ? `<p class="why">${esc(q.why)}</p>` : ''}
+      </li>`;
+      }).join('')}
+    </ol>
+    <div class="actions">
+      <a class="btn primary" href="#/t/${field}/u/${run.unitId}/exam" data-exam-retry>محاولة تانية</a>
+      <a class="btn" href="#/t/${field}/u/${run.unitId}">الوحدة</a>
+      <a class="btn" href="#/t/${field}">المسار</a>
+    </div>
+  </section>`;
+}
+
+// ---------- الشهادات ----------
+const fmtDate = (iso) => {
+    const d = new Date(String(iso) + 'T00:00:00');
+    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+function certRequestBody(field, levelId, name) {
+    const s = sections.find((x) => x.id === field);
+    const t = trackOf(field);
+    const levelLabel = levelId === 'field' ? 'شهادة المجال' : levelName(levelId);
+    const lines = [
+        'طلب شهادة — Golden Union',
+        `الاسم: ${name}`,
+        `المجال: ${s ? s.title : field}`,
+        `المسار: ${t ? t.title : field}`,
+        `المستوى: ${levelLabel}`,
+        `التاريخ: ${new Date().toISOString().slice(0, 10)}`
+    ];
+    return lines.join('\n');
+}
+
+function verifyPage(code) {
+    return `
+  <section class="head">
+    <h1>التحقق من شهادة</h1>
+    <p class="intro">اكتب كود الشهادة اللي في آخر الشهادة (بيبدأ بـ GU-CERT). التحقق بيقرا سجل الشهادات الرسمي، ومش بيعتمد على أي حاجة مكتوبة في الشهادة نفسها.</p>
+  </section>
+  <section class="block">
+    <form id="verifyForm" class="verifyform">
+      <label class="field"><span>كود الشهادة</span><input id="verifyCode" type="text" inputmode="latin" autocomplete="off" spellcheck="false" placeholder="GU-CERT-XXXX-XXXX-XXXX" value="${esc(code || '')}"></label>
+      <div class="actions"><button class="btn primary" type="submit">تحقق</button></div>
+    </form>
+    <div id="verifyOut" class="verifyout" data-code="${esc(code || '')}"></div>
+  </section>
+  <a class="back" href="#/">الرئيسية</a>`;
+}
+
+function certPage(code) {
+    return `
+  <section class="head">
+    <h1>شهادة Golden Union</h1>
+    <p class="fact">بتظهر من سجل الشهادات الرسمي</p>
+  </section>
+  <div id="certOut" data-code="${esc(code || '')}"></div>
+  <a class="back" href="#/verify/${esc(code || '')}">تحقق من الكود</a>`;
+}
+
+async function initVerify() {
+    const out = document.getElementById('verifyOut');
+    if (!out) return;
+    const code = out.dataset.code;
+    if (!code) return;
+    out.innerHTML = '<p class="note">بنتحقق…</p>';
+    const r = await verifyCode(code);
+    out.innerHTML = verifyResultHtml(r, code);
+}
+
+async function initCert() {
+    const out = document.getElementById('certOut');
+    if (!out) return;
+    const code = out.dataset.code;
+    out.innerHTML = '<p class="note">بنقرا سجل الشهادات…</p>';
+    const r = await verifyCode(code);
+    if (!r.ok) { out.innerHTML = verifyResultHtml(r, code); return; }
+    const e = r.entry;
+    const s = sections.find((x) => x.id === e.field);
+    const fieldTitle = s ? s.title : e.field;
+    const levelLabel = e.level === 'field' ? 'شهادة المجال كامل' : `مستوى ${levelName(e.level)}`;
+    out.innerHTML = `
+    <div class="certcard" id="certCard">
+      <div class="certhead"><span class="certmark">GU</span><span class="certissuer">Golden Union Group</span></div>
+      <p class="certkind">شهادة إتمام</p>
+      <p class="certname">${esc(e.name)}</p>
+      <p class="certfor">أتمّ ${esc(levelLabel)} في مسار</p>
+      <p class="certtrack">${esc(fieldTitle)}: من الصفر للاحتراف</p>
+      <p class="certdate">تاريخ الإصدار: ${esc(fmtDate(e.issued))}</p>
+      <div class="certfoot">
+        <span class="certcode">${esc(codeLabel(e.code))}</span>
+        <span class="certurl">للتحقق: ${esc(location.origin + location.pathname)}#/verify/${esc(codeLabel(e.code))}</span>
+      </div>
+    </div>
+    <div class="actions"><button class="btn" type="button" data-print>طباعة / حفظ PDF</button><a class="btn" href="#/verify/${esc(codeLabel(e.code))}">صفحة التحقق</a></div>`;
+}
+
+function verifyResultHtml(r, code) {
+    if (r.ok) {
+        const e = r.entry;
+        const s = sections.find((x) => x.id === e.field);
+        return `<div class="verifycard ok">
+        <p class="vtitle">شهادة صحيحة</p>
+        <dl class="facts">
+          <div><dt>الاسم</dt><dd>${esc(e.name)}</dd></div>
+          <div><dt>المجال</dt><dd>${esc(s ? s.title : e.field)}</dd></div>
+          <div><dt>المستوى</dt><dd>${esc(e.level === 'field' ? 'المجال كامل' : levelName(e.level))}</dd></div>
+          <div><dt>تاريخ الإصدار</dt><dd>${esc(fmtDate(e.issued))}</dd></div>
+          <div><dt>الكود</dt><dd>${esc(codeLabel(e.code))}</dd></div>
+        </dl>
+        <div class="actions"><a class="btn primary" href="#/cert/${esc(codeLabel(e.code))}">شوف الشهادة</a></div>
+      </div>`;
+    }
+    const msg = {
+        missing: ['مفيش شهادة بالكود ده', 'الكود مش موجود في سجل الشهادات الرسمي. اتأكد من الكود، ولو الكود صح يبقى الشهادة مش صادرة مننا.'],
+        revoked: ['الشهادة دي ملغية', 'الكود موجود في السجل بس حالته ملغية.'],
+        tampered: ['السجل فيه مشكلة', 'سلسلة السجل مش مظبوطة، فالتحقق متوقف لحد ما نراجع السجل.'],
+        net: ['مش قادرين نتحقق دلوقتي', 'تعذر الوصول لسجل الشهادات. جرّب تاني بعد شوية.']
+    }[r.reason] || ['مش قادرين نتحقق', 'حصل خطأ غير متوقع.'];
+    return `<div class="verifycard ${r.reason === 'net' ? '' : 'bad'}"><p class="vtitle">${msg[0]}</p><p class="para">${msg[1]}</p></div>`;
+}
+
+function submitExam(form) {
+    const run = examRun;
+    if (!run) return;
+    run.answers = run.questions.map((q, i) => {
+        const sel = form.querySelector(`input[name="q${i}"]:checked`);
+        return sel ? Number(sel.value) : null;
+    });
+    const correct = run.questions.filter((q, i) => run.answers[i] === q.answer).length;
+    run.score = Math.round((correct / run.questions.length) * 100);
+    run.done = true;
+    const p = progOf(run.field);
+    const rec = p.exams[run.unitId] || { best: 0, attempts: [] };
+    rec.attempts.push({ at: new Date().toISOString(), score: run.score, passed: run.score >= run.pass });
+    rec.best = Math.max(rec.best, run.score);
+    p.exams[run.unitId] = rec;
+    setProg(run.field, p);
+    render();
+}
+
 function notFound() {
     return `<section class="head"><h1>الصفحة مش موجودة</h1><p class="intro">الرابط ده مش موجود في التطبيق.</p></section>
   <a class="back" href="#/">ارجع للكتالوج</a>`;
@@ -959,6 +1360,36 @@ app.addEventListener('click', (e) => {
     }
 });
 
+let certAsk = null;
+app.addEventListener('click', (e) => {
+    const lesson = e.target.closest('[data-lesson]');
+    if (lesson) {
+        const [unitId, lessonId] = lesson.dataset.lesson.split(':');
+        toggleLesson(lesson.dataset.field, unitId, lessonId);
+        render();
+        return;
+    }
+    const req = e.target.closest('[data-cert-request]');
+    if (req) {
+        certAsk = { field: req.dataset.field, level: req.dataset.level };
+        const form = document.getElementById('certForm');
+        if (form) {
+            form.hidden = false;
+            const input = form.querySelector('#certName');
+            if (input) input.focus();
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return;
+    }
+    const retry = e.target.closest('[data-exam-retry]');
+    if (retry) {
+        examRun = null;
+        setTimeout(render, 0);
+        return;
+    }
+    const print = e.target.closest('[data-print]');
+    if (print) { window.print(); return; }
+});
 app.addEventListener('input', (e) => {
     if (e.target.id !== 'countrySearch') return;
     state.q = e.target.value;
@@ -967,6 +1398,29 @@ app.addEventListener('input', (e) => {
 });
 
 app.addEventListener('submit', (e) => {
+    const examForm = e.target.closest('#examForm');
+    if (examForm) {
+        e.preventDefault();
+        submitExam(examForm);
+        return;
+    }
+    const verifyForm = e.target.closest('#verifyForm');
+    if (verifyForm) {
+        e.preventDefault();
+        const val = verifyForm.querySelector('#verifyCode').value;
+        location.hash = '#/verify/' + encodeURIComponent(normCode(val));
+        setTimeout(() => { if (location.hash.indexOf('#/verify') === 0) initVerify(); }, 30);
+        return;
+    }
+    const certForm = e.target.closest('#certForm');
+    if (certForm) {
+        e.preventDefault();
+        const name = (certForm.querySelector('#certName').value || '').trim();
+        if (!name || !certAsk) return;
+        const text = certRequestBody(certAsk.field, certAsk.level, name);
+        window.open(`https://wa.me/201133149420?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        return;
+    }
     const form = e.target.closest('[data-codeform]');
     if (!form) return;
     e.preventDefault();
@@ -1011,6 +1465,18 @@ function render() {
     } else if (parts[0] === 'lab' && parts[1]) {
         const lab = labById(parts[1]);
         html = lab ? renderLab(lab.id) : notFound();
+    } else if (parts[0] === 'tracks') {
+        html = tracksPage(); tab = 'tracks';
+    } else if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[3] && parts[4] === 'exam') {
+        html = examPage(parts[1], parts[3]); tab = 'tracks';
+    } else if (parts[0] === 't' && parts[1] && parts[2] === 'u' && parts[3]) {
+        html = unitPage(parts[1], parts[3]); tab = 'tracks';
+    } else if (parts[0] === 't' && parts[1]) {
+        html = trackPage(parts[1]); tab = 'tracks';
+    } else if (parts[0] === 'verify') {
+        html = verifyPage(parts[1] ? decodeURIComponent(parts[1]) : '');
+    } else if (parts[0] === 'cert' && parts[1]) {
+        html = certPage(decodeURIComponent(parts[1]));
     } else if (parts[0] === 's' && parts[1]) {
         html = sectionPage(parts[1]);
     } else if (parts[0] === 'c' && parts[1] && parts[2] === 'e' && parts[3] !== undefined) {
@@ -1035,6 +1501,8 @@ function render() {
     window.scrollTo(0, 0);
     if (parts[0] === 'lab' && parts[1] && labById(parts[1])) initLab(parts[1]);
     if (parts[0] === 'c' && parts[2] === 'e') initEpisode();
+    if (parts[0] === 'verify') initVerify();
+    if (parts[0] === 'cert') initCert();
     document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
 }
 

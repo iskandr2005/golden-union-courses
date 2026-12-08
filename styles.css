@@ -161,7 +161,7 @@ main {
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: saturate(1.2) blur(8px);
   border-top: 1px solid var(--hair);
@@ -610,3 +610,94 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
 .chap .cl { flex: 1 1 auto; line-height: 1.7; }
 button.chap:hover .cl { color: var(--teal); }
 div.chap { cursor: default; }
+
+/* ===== v4: المسارات والمستويات والامتحانات والشهادات ===== */
+.tabbar a { font-size: 12px; letter-spacing: -0.01em; }
+
+.btn.small { min-height: 38px; padding: 6px 14px; font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+.field > span { font-size: 13px; color: var(--ink2); }
+.field input {
+  min-height: 46px; padding: 10px 14px; border: 1px solid var(--hair); border-radius: 12px;
+  font-family: inherit; font-size: 15px; background: #fff; color: var(--ink);
+}
+.field input:focus { outline: 2px solid var(--teal); outline-offset: 1px; border-color: var(--teal); }
+
+.levels { display: flex; flex-direction: column; gap: 14px; }
+.levelcard { border: 1px solid var(--hair); border-radius: var(--radius); padding: 14px; }
+.levelhead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.levelname { font-weight: 600; font-size: 16px; }
+.levelmeta { font-size: 12px; color: var(--ink2); }
+.bar { height: 6px; border-radius: 999px; background: var(--sand); margin: 10px 0 12px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--teal); border-radius: 999px; }
+
+.unitlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.unitrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: #fff; }
+.unitrow:hover { border-color: #cfcbcd; }
+.unitrow.done { background: var(--teal-soft); border-color: #cfe3dd; }
+.unitnum { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px; background: var(--sand); color: var(--ink2); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.unitrow.done .unitnum { background: var(--teal); color: #fff; }
+.unitbody { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.unittitle { font-weight: 600; font-size: 14.5px; line-height: 1.5; }
+.unitmeta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--ink2); }
+
+.certline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); flex-wrap: wrap; }
+.certform { margin-top: 14px; padding: 14px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--sand); }
+.certform .note { background: none; padding: 0; margin: 0 0 10px; }
+
+.lessonlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.lessonrow { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 12px; border: 1px solid var(--hair); border-radius: 12px; background: #fff; font-family: inherit; cursor: pointer; }
+.lessonrow.done { background: var(--teal-soft); border-color: #cfe3dd; }
+.lessonrow[disabled] { opacity: 0.6; cursor: default; }
+.lnum { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px; background: var(--sand); color: var(--ink2); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.lessonrow.done .lnum { background: var(--teal); color: #fff; }
+.lbody { display: flex; flex-direction: column; gap: 2px; }
+.ltitle { font-size: 14.5px; font-weight: 600; }
+.lmeta { font-size: 12px; color: var(--ink2); }
+
+.examform { display: flex; flex-direction: column; gap: 14px; }
+.qcard { border: 1px solid var(--hair); border-radius: var(--radius); padding: 14px; margin: 0; }
+.qtext { font-weight: 600; font-size: 15px; line-height: 1.6; margin: 0 0 10px; padding: 0; }
+.qnum { display: inline-flex; width: 24px; height: 24px; border-radius: 7px; background: var(--sand); color: var(--ink2); font-size: 12px; align-items: center; justify-content: center; margin-inline-end: 6px; font-variant-numeric: tabular-nums; }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px 4px; border-bottom: 1px solid var(--hair); font-size: 14.5px; cursor: pointer; }
+.opt:last-child { border-bottom: 0; }
+.opt input { margin-top: 5px; accent-color: var(--teal); }
+
+.review { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.revcard { border: 1px solid var(--hair); border-radius: var(--radius); padding: 14px; }
+.revcard.ok { border-color: #cfe3dd; background: #f6fbf9; }
+.revcard.bad { border-color: #efd9c7; background: #fdf8f4; }
+.revline { margin: 6px 0 0; font-size: 14px; }
+.why { margin: 8px 0 0; font-size: 13.5px; color: var(--ink2); line-height: 1.7; }
+
+.certcard {
+  margin: 8px 0 0; padding: 26px 20px; border: 1px solid #d9d3cd; border-radius: 18px;
+  background: linear-gradient(180deg, #fffdfa 0%, #fff 60%);
+  box-shadow: 0 10px 30px rgba(34, 29, 31, 0.06);
+  text-align: center;
+}
+.certhead { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; }
+.certmark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(140deg, #0e3b3a 0%, #1f6f60 100%); color: #f3e3c8; font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.certissuer { font-weight: 600; letter-spacing: 0.02em; }
+.certkind { margin: 0; font-size: 13px; color: var(--ink2); letter-spacing: 0.08em; }
+.certname { margin: 8px 0 4px; font-size: 26px; font-weight: 600; line-height: 1.4; }
+.certfor { margin: 0; font-size: 13px; color: var(--ink2); }
+.certtrack { margin: 4px 0 0; font-size: 16px; font-weight: 600; }
+.certdate { margin: 14px 0 0; font-size: 13px; color: var(--ink2); }
+.certfoot { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--hair); display: flex; flex-direction: column; gap: 4px; }
+.certcode { font-weight: 600; font-size: 14px; direction: ltr; font-variant-numeric: tabular-nums; }
+.certurl { font-size: 11.5px; color: var(--ink2); word-break: break-all; direction: ltr; }
+
+.verifyform { margin-bottom: 14px; }
+.verifyout:empty { display: none; }
+.verifycard { border: 1px solid var(--hair); border-radius: var(--radius); padding: 16px; background: var(--sand); }
+.verifycard.ok { background: var(--teal-soft); border-color: #cfe3dd; }
+.verifycard.bad { background: #fdf8f4; border-color: #efd9c7; }
+.vtitle { margin: 0 0 10px; font-weight: 600; font-size: 17px; }
+.verifycard .facts { margin-bottom: 12px; }
+
+@media print {
+  .appbar, .tabbar, .actions, .back, .head { display: none !important; }
+  body { padding: 0; }
+  .certcard { box-shadow: none; border-color: #bbb; }
+}

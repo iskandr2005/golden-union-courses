@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "issuer": "Golden Union Group",
+  "canonical": "https://iskandr2005.github.io/golden-union-courses/",
+  "note": "سجل الشهادات الصادرة. كل سطر مربوط بالسطر اللي قبله بـ hash، وأي تعديل بيكسر السلسلة.",
+  "entries": []
+}

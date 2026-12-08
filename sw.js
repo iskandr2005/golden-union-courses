@@ -1,4 +1,4 @@
-const CACHE = 'gu-courses-v7';
+const CACHE = 'gu-courses-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,25 @@ const ASSETS = [
   './store-books.js',
   './countries.js',
   './series.js',
+  './tracks.js',
+  './certs.js',
+  './premium/index.js',
+  './premium/dev.js',
+  './premium/cyber.js',
+  './premium/net.js',
+  './premium/data.js',
+  './premium/design.js',
+  './premium/marketing.js',
+  './premium/ecommerce.js',
+  './premium/office.js',
+  './premium/business.js',
+  './premium/biz.js',
+  './premium/finance.js',
+  './premium/media.js',
+  './premium/lang.js',
+  './premium/law.js',
+  './premium/academic.js',
+
   './content/index.js',
   './content/python.js',
   './content/web.js',
@@ -17,6 +36,7 @@ const ASSETS = [
   './content/systems.js',
   './content/games.js',
   './content/databases.js',
+  './certs/registry.json',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -50,6 +70,10 @@ self.addEventListener('fetch', (event) => {
         return res;
       }).catch(() => caches.match('./index.html'))
     );
+    return;
+  }
+  if (req.url.indexOf('/certs/registry.json') >= 0) {
+    event.respondWith(fetch(req, { cache: 'no-store' }).catch(() => caches.match(req)));
     return;
   }
   event.respondWith(
