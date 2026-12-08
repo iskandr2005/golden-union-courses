@@ -10,7 +10,7 @@ import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 import { checkLicense, normKey } from './license.js';
 import { applyLang, setLang, lang, t, plural } from './i18n.js';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken } from './auth.js';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -110,7 +110,7 @@ function detectCountry() {
     return countryByCode(region) ? region : 'EG';
 }
 
-const state = { country: detectCountry(), q: '' };
+const state = { country: detectCountry(), q: '', claims: null };
 
 // بلد الحساب هو المصدر الوحيد دلوقتي. وقت الدفع بيتحول لبلد وسيلة الدفع،
 // والقرار كله في resolveMarket مش متفرق على الصفحات.
@@ -201,36 +201,20 @@ function countryPage() {
 }
 
 // ---------- الاشتراك والتفعيل ----------
-const CODE_SALT = 'GU-COURSES-2026';
-
-function chk4(str) {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < str.length; i++) {
-        h ^= str.charCodeAt(i);
-        h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    return h.toString(16).toUpperCase().padStart(4, '0').slice(-4);
-}
-
-function parseCode(raw) {
-    const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
-    const m = code.match(/^GU-(S|P|C)-([A-Z]{2,6})-(\d{8})-([0-9A-F]{4})$/);
-    if (!m) return { ok: false, reason: 'شكل الكود مش صح. الكود بيبدأ بـ GU وبعده 4 أجزاء بشرطة.' };
-    const [, tierCode, field, exp, chk] = m;
-    const tier = { S: 'starter', P: 'pro', C: 'complete' }[tierCode];
-    const expect = chk4(`${tierCode}|${field}|${exp}|${CODE_SALT}`);
-    if (expect !== chk) return { ok: false, reason: 'الكود مش مطابق. اتأكد إنك كتبته كامل زي ما وصللك.' };
-    const y = Number(exp.slice(0, 4)), mo = Number(exp.slice(4, 6)), d = Number(exp.slice(6, 8));
-    const until = new Date(y, mo - 1, d, 23, 59, 59);
-    if (isNaN(until.getTime()) || until < new Date()) return { ok: false, reason: 'الكود ده انتهت صلاحيته.' };
-    if (tier === 'starter' && field === 'ALL') return { ok: false, reason: 'كود الباقة الأساسية لازم يكون فيه اسم المجال.' };
-    if (tier !== 'starter' && field !== 'ALL' && !sections.some((s) => s.id === field.toLowerCase())) {
-        return { ok: false, reason: 'المجال المكتوب في الكود مش موجود.' };
-    }
-    return { ok: true, plan: { tier, field: field === 'ALL' ? 'ALL' : field.toLowerCase(), until: until.toISOString() } };
+// التفعيل بقى على السيرفر بس: الحساب بياخد premium_until كـ claim، ومفيش كود
+// بيتولّد ولا بيتحقق منه في المتصفح.
+function claimPlan() {
+    const c = state.claims || null;
+    if (!c) return null;
+    const until = Number(c.premium_until || 0);
+    if (!until || until * 1000 < Date.now()) return null;
+    const field = String(c.plan_field || 'ALL');
+    return { tier: String(c.plan_tier || 'pro'), field: field === 'ALL' ? 'ALL' : field.toLowerCase(), until: new Date(until * 1000).toISOString() };
 }
 
 function planState() {
+    const c = claimPlan();
+    if (c) return c;
     const p = store.get('gu.plan', null);
     if (!p || !p.until) return null;
     if (new Date(p.until) < new Date()) return null;
@@ -818,15 +802,6 @@ function plansPage() {
     <h2>${esc(t('plans.haveCode'))}</h2>
     <p class="para">${esc(t('plans.haveCodeBody'))}</p>
     <div class="actions"><a class="btn primary" href="#/unlock">${esc(t('plans.activateWithCode'))}</a></div>
-  </section>
-  <section class="block">
-    <h2>${esc(t('plans.activateTitle'))}</h2>
-    <p class="para">${esc(t('plans.activateBody'))}</p>
-    <form class="codeform" data-codeform>
-      <input type="text" name="code" placeholder="GU-P-ALL-20270101-XXXX" autocomplete="off" spellcheck="false" dir="ltr">
-      <button class="btn primary" type="submit">${esc(t('plans.activateBtn'))}</button>
-    </form>
-    <p class="code-result" hidden></p>
   </section>
   <p class="note">${esc(t('checkout.note'))}</p>`;
 }
@@ -2018,23 +1993,6 @@ app.addEventListener('submit', (e) => {
         handleLicenseSubmit(licForm);
         return;
     }
-    const form = e.target.closest('[data-codeform]');
-    if (!form) return;
-    e.preventDefault();
-    const result = form.parentElement.querySelector('.code-result');
-    const input = form.querySelector('input[name=code]');
-    const parsed = parseCode(input.value);
-    if (!parsed.ok) {
-        result.hidden = false;
-        result.className = 'code-result bad';
-        result.textContent = parsed.reason;
-        return;
-    }
-    store.set('gu.plan', parsed.plan);
-    result.hidden = false;
-    result.className = 'code-result good';
-    result.textContent = t('unlock.activated');
-    setTimeout(render, 900);
 });
 
 
@@ -2140,6 +2098,7 @@ async function onGateSubmit(ev) {
         gate.busy = false;
         if (!gate.country) { renderGate(); return; }
         state.accountCountry = gate.country;
+        try { state.claims = await withTimeout(accountClaims(), 15000); } catch (e) { state.claims = null; }
         openApp();
     } catch (e) {
         gate.busy = false;
@@ -2165,6 +2124,7 @@ async function bootGate() {
     gate.country = prof.country || null;
     if (gate.country) {
         state.accountCountry = gate.country;
+        try { state.claims = await withTimeout(accountClaims(), 15000); } catch (e) { state.claims = null; }
         openApp();
     } else {
         render();

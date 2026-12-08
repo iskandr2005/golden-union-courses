@@ -253,6 +253,17 @@ export async function idToken() {
     try { return await u.getIdToken(); } catch (e) { return null; }
 }
 
+// مطالبات الحساب (premium_until وغيره) بتيجي من التوكن نفسه، مش من المتصفح.
+export async function accountClaims() {
+    await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return null;
+    try {
+        const r = await u.getIdTokenResult();
+        return r && r.claims ? r.claims : null;
+    } catch (e) { return null; }
+}
+
 export async function loadProfile(uid) {
     await initAuth();
     const mod = await import(`${SDK}firebase-firestore.js`);
