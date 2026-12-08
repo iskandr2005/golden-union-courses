@@ -6,6 +6,7 @@ import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
 import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
 import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, isLoaded, fieldMeta } from './tracks.js';
+import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
@@ -49,6 +50,12 @@ function fieldOpen(section) {
 }
 const epFree = (ep) => ep.n === 1;
 const epOpen = (s, ep) => epFree(ep) || fieldOpen(s.section);
+const epVideo = (s, ep) => videoOf(s.id, ep.n);
+const epLive = (s, ep) => { const v = epVideo(s, ep); return !!(v && isLive(v)); };
+const fmtMoment = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? '' : d.toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+};
 
 // ---------- التخزين المحلي ----------
 const store = {
@@ -788,7 +795,7 @@ function seriesPage(id) {
         <span class="epnum">${e.n}</span>
         <span class="epbody">
           <span class="eptitle">${esc(e.title)}</span>
-          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${e.video ? '<span class="tag ready">فيديو متاح</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : '<span class="tag">بالاشتراك</span>'}</span>
+          <span class="epmeta"><span class="dur">${esc(e.dur)}</span><span>${count(e.chapters.length, CHAP_WORD)}</span>${epLive(s, e) ? '<span class="tag ready">فيديو متاح</span>' : epVideo(s, e) ? '<span class="tag soon">مجدول</span>' : '<span class="tag soon">الفيديو قريب</span>'}${epFree(e) ? '<span class="tag free">مجاني</span>' : isOpen ? '<span class="tag">مفتوح</span>' : '<span class="tag">بالاشتراك</span>'}</span>
           <span class="eptopic">${esc(e.topic)}</span>
         </span>
       </a></li>`;
@@ -807,6 +814,9 @@ function episodePage(id, n) {
     const open = epOpen(s, ep);
     const prev = s.episodes[i - 1];
     const next = s.episodes[i + 1];
+    const vid = epVideo(s, ep);
+    const live = !!(vid && isLive(vid));
+    const playable = open && live;
     let player;
     if (!open) {
         player = `<div class="player-state locked">
@@ -814,13 +824,18 @@ function episodePage(id, n) {
         <p>أول حلقة في كل كورس مجانية بالكامل. لو حابب تكمّل، اختار باقة وفعّلها بالكود اللي بيوصلك من الفريق.</p>
         <div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/c/${s.id}/e/1">افتح الحلقة المجانية</a></div>
       </div>`;
-    } else if (ep.video) {
-        player = `<div class="player" id="player" data-video="${esc(ep.video)}">
+    } else if (playable) {
+        player = `<div class="player" id="player" data-video="${esc(vid.id)}">
         <button class="player-poster" type="button" data-play>
           <span class="pp-play">▶</span>
           <span class="pp-label">شغّل الحلقة</span>
           <span class="pp-meta">${esc(ep.dur)} · يوتيوب</span>
         </button>
+      </div>`;
+    } else if (vid) {
+        player = `<div class="player-state soon">
+        <p class="ps-title">الحلقة دي مجدولة على يوتيوب</p>
+        <p>بتنزل ${esc(fmtMoment(vid.at))}، وهتفتح هنا لوحدها في نفس اللحظة. مش محتاج تعمل حاجة.</p>
       </div>`;
     } else {
         player = `<div class="player-state soon">
@@ -837,9 +852,9 @@ function episodePage(id, n) {
   ${player}
   <section class="block">
     <h2>الشابترات</h2>
-    <p class="note">${open && ep.video ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو، بتقدر تعرف محتوى الحلقة كامل قبل ما تفتحها.'}</p>
+    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو، بتقدر تعرف محتوى الحلقة كامل قبل ما تفتحها.'}</p>
     <ol class="chapters">
-      ${ep.chapters.map(([t, label]) => `<li>${open && ep.video
+      ${ep.chapters.map(([t, label]) => `<li>${playable
         ? `<button class="chap" type="button" data-seek="${secOf(t)}"><span class="ct">${esc(t)}</span><span class="cl">${esc(label)}</span></button>`
         : `<div class="chap"><span class="ct">${esc(t)}</span><span class="cl">${esc(label)}</span></div>`}</li>`).join('')}
     </ol>
@@ -960,6 +975,16 @@ function trackPage(field) {
     <p class="fact">${count(t.levels.length, LEVEL_WORD)}${tot.ready ? ` · ${count(tot.units, UNIT_WORD)} · ${count(tot.lessons, LESSON_WORD)} · ${count(tot.questions, QUESTION_WORD)}` : ' · المحتوى قيد الإنتاج'}</p>
     <p class="intro">${esc(s.blurb)}</p>
   </section>
+  <section class="block trackwhy">
+    <h2>إيه اللي بتدفع فيه</h2>
+    <ul class="bullets">
+      <li>أربع مستويات مرتبة، كل مستوى مبني على اللي قبله: من الأساسيات للاحتراف.</li>
+      <li>امتحان في آخر كل وحدة، بيتصحح على طول، وبتشوف ليه كل إجابة صح أو غلط.</li>
+      <li>مشروع حقيقي في آخر كل مستوى، والفريق بيراجعه ويرد عليك.</li>
+      <li>شهادة لكل مستوى وشهادة للمجال كله، بكود تحقق أي حد يقدر يتأكد منه.</li>
+    </ul>
+    <p class="note">الحلقات المجانية على يوتيوب بتعطيك الأساسيات. المسار ده هو اللي بيكمّل معاك للاحتراف.</p>
+  </section>
   ${tot.ready ? planBanner('track') : `<div class="banner"><span>محتوى المسار ده لسه في الإنتاج. الهيكل والمستويات والامتحانات جاهزة، والدروس بتتضاف أول ما توصل. المسار بيفتح بالاشتراك لما يجهز.</span><a class="inline" href="#/subscribe">شوف الباقات</a></div>`}
   <section class="block">
     <h2>المستويات</h2>
@@ -980,7 +1005,7 @@ function trackPage(field) {
               <span class="unitnum">${i + 1}</span>
               <span class="unitbody">
                 <span class="unittitle">${esc(u.title)}</span>
-                <span class="unitmeta"><span>${count(lessons, LESSON_WORD)}</span><span>${count(u.exam ? u.exam.questions.length : 0, QUESTION_WORD)}</span>${ok ? '<span class="tag ready">الامتحان عدّى</span>' : doneLessons === lessons && lessons ? '<span class="tag">الامتحان فاضل</span>' : ''}</span>
+                <span class="unitmeta">${lessons ? `<span>${count(lessons, LESSON_WORD)}</span>` : '<span>امتحان المستوى</span>'}<span>${count(u.exam ? u.exam.questions.length : 0, QUESTION_WORD)}</span>${ok ? '<span class="tag ready">الامتحان عدّى</span>' : doneLessons === lessons && lessons ? '<span class="tag">الامتحان فاضل</span>' : ''}</span>
               </span>
             </a></li>`;
           }).join('')}
@@ -1018,12 +1043,12 @@ function unitPage(field, unitId) {
     return `
   <section class="head">
     <h1>${esc(unit.title)}</h1>
-    <p class="fact">${esc(level.name)} · ${count(unit.lessons.length, LESSON_WORD)}${questions ? ` · ${count(questions, QUESTION_WORD)}` : ''}</p>
+    <p class="fact">${esc(level.name)} · ${unit.lessons.length ? count(unit.lessons.length, LESSON_WORD) : 'امتحان المستوى'}${questions ? ` · ${count(questions, QUESTION_WORD)}` : ''}</p>
     ${unit.summary ? `<p class="intro">${esc(unit.summary)}</p>` : ''}
   </section>
   <section class="block">
-    <h2>دروس الوحدة</h2>
-    <ul class="lessonlist">
+    <h2>${unit.lessons.length ? 'دروس الوحدة' : 'الوحدة دي امتحان'}</h2>
+    ${unit.lessons.length ? `<ul class="lessonlist">
       ${unit.lessons.map((l, i) => {
         const done = lessonDone(field, unit.id, l.id);
         const bits = [l.minutes ? `${l.minutes} دقيقة` : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? 'فيديو' : ''].filter(Boolean).join(' · ');
@@ -1032,7 +1057,7 @@ function unitPage(field, unitId) {
           <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${esc(bits)}</span></span>
         </a></li>`;
       }).join('')}
-    </ul>
+    </ul>` : '<p class="para">مفيش دروس في الوحدة دي: دي مراجعة المستوى كلها امتحان واحد، وعدّيه شرط لشهادة المستوى.</p>'}
     ${open ? '' : '<p class="note">الوحدات والدروس بتفتح بالاشتراك. الهيكل والتقدّم بتشوفهم من غير اشتراك.</p>'}
   </section>
   <section class="block">
@@ -1337,6 +1362,7 @@ app.addEventListener('click', (e) => {
     const opt = e.target.closest('.opt');
     if (opt) {
         const box = opt.closest('.quiz');
+        if (!box) return; // خيارات الامتحان مش كويز مكتوب، ليها معالجها لوحدها
         const answer = Number(opt.dataset.a);
         const chosen = Number(opt.dataset.o);
         box.querySelectorAll('.opt').forEach((b) => {
