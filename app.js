@@ -131,13 +131,14 @@ const bundlePrice = () => market().bundle;
 
 function countryLabel() {
     const c = countryByCode(state.country);
-    return c ? c.ar : market().name;
+    if (!c) return market().name;
+    return lang() === 'ar' ? c.ar : (c.en || c.ar);
 }
 
 function countryBar() {
     return `<div class="countrybar">
       <a class="countrychip" href="#/country"><span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].name)}</span></a>
-      <p class="countrybar-note">السعر النهائي بعملة بلدك. غيّر البلد من هنا في أي وقت.</p>
+      <p class="countrybar-note">${esc(t('country.note'))}</p>
     </div>`;
 }
 
@@ -414,7 +415,7 @@ function home() {
   <section class="block">
     <h2>${esc(t('home.subH'))}</h2>
     <div class="tiers-mini">
-      ${plans.map((p) => `<a class="tier-mini" href="#/subscribe"><b>${esc(p.name)}</b><span>${priceLine(planPrice(p))} / ${esc(p.period)}</span></a>`).join('')}
+      ${plans.map((p) => `<a class="tier-mini" href="#/subscribe"><b>${esc(p.name)}</b><span>${priceLine(planPrice(p))} / ${esc(periodLabel(p.period))}</span></a>`).join('')}
     </div>
   </section>
   <section class="block">
@@ -713,70 +714,72 @@ function unlockPage() {
     const lic = licStored();
     const rev = revokeInfo();
     const p = planState();
-    const waHref = `${siteLinks.whatsapp[0].href}?text=${encodeURIComponent('عايز أفعّل اشتراكي بكود الشراء')}`;
+    const waHref = `${siteLinks.whatsapp[0].href}?text=${encodeURIComponent(t('unlock.waText'))}`;
     return `
   <section class="head">
-    <h1>عندك كود؟</h1>
-    <p class="fact">تفعيل الاشتراك بكود الشراء</p>
-    <p class="intro">الكود بيوصلك في رسالة الشراء. اكتبه هنا وبيتأكد من السيرفر على طول، والاشتراك بيفتح على الجهاز ده.</p>
+    <h1>${esc(t('common.haveCode'))}</h1>
+    <p class="fact">${esc(t('unlock.fact'))}</p>
+    <p class="intro">${esc(t('unlock.intro'))}</p>
   </section>
   ${p ? `<div class="planstate">
-    <p class="planstate-title">اشتراكك شغال: ${esc(planLabel(p))}</p>
-    <p class="para">فعّال حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}${lic && lic.key ? ` · الكود ${esc(maskKey(lic.key))}` : ''}.</p>
-    <button type="button" class="btn" data-unplan>إزالة الاشتراك من الجهاز</button>
+    <p class="planstate-title">${esc(t('unlock.activeTitle', { plan: planLabel(p) }))}</p>
+    <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}${lic && lic.key ? esc(t('unlock.codeIs', { key: maskKey(lic.key) })) : ''}.</p>
+    <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   ${rev && !p ? `<div class="banner bad"><span>${esc(t('plan.lastTry', { reason: lockReason(rev.reason) }))}</span></div>` : ''}
   <form class="codeform" data-licenseform>
-    <input type="text" name="key" placeholder="كود الشراء" autocomplete="off" spellcheck="false" dir="ltr">
-    <button class="btn primary" type="submit">تفعيل</button>
+    <input type="text" name="key" placeholder="${esc(t('unlock.ph'))}" autocomplete="off" spellcheck="false" dir="ltr">
+    <button class="btn primary" type="submit">${esc(t('unlock.activate'))}</button>
   </form>
   <p class="code-result${licPending ? ' ' + licPending.cls : ''}" id="licState"${licPending ? '' : ' hidden'}>${licPending ? esc(licPending.text) : ''}</p>
   <section class="block">
-    <h2>لو الكود مش راضي يشتغل</h2>
-    <p class="para">لو دافع وواقف عندك حاجة، ابعته لنا على واتساب مع رقم عملية الشراء وهنفعّله لك بإيدينا.</p>
-    <div class="actions"><a class="btn" href="${waHref}">كلّمنا على واتساب</a><a class="btn" href="#/subscribe">الباقات</a></div>
+    <h2>${esc(t('unlock.trouble'))}</h2>
+    <p class="para">${esc(t('unlock.troubleBody'))}</p>
+    <div class="actions"><a class="btn" href="${waHref}">${esc(t('unlock.wa'))}</a><a class="btn" href="#/subscribe">${esc(t('unlock.plans'))}</a></div>
   </section>
-  <p class="note">الاشتراك بيتخزن على الجهاز ده، وبيتراجع تلقائي كل ما تفتح التطبيق. لو النت وقع وقت المراجعة، الاشتراك بيفضل شغال.</p>
-  <a class="back" href="#/subscribe">رجوع للباقات</a>`;
+  <p class="note">${esc(t('unlock.note'))}</p>
+  <a class="back" href="#/subscribe">${esc(t('unlock.backPlans'))}</a>`;
 }
+
+const periodLabel = (p) => (String(p) === 'شهر' ? t('per.month') : String(p));
 
 function plansPage() {
     const p = planState();
     return `
   <section class="head">
-    <h1>باقات الاشتراك</h1>
-    <p class="fact">3 باقات · إلغاء في أي وقت</p>
-    <p class="intro">الاشتراك بيفتح كل دروس المجال (أو كل المجالات حسب الباقة). أول درس في كل كورس مجاني قبل أي دفع.</p>
+    <h1>${esc(t('plans.title'))}</h1>
+    <p class="fact">${esc(t('plans.fact', { n: plans.length }))}</p>
+    <p class="intro">${esc(t('plans.intro'))}</p>
   </section>
   ${countryBar()}
   ${p ? `<div class="planstate">
-    <p class="planstate-title">اشتراكك الحالي: ${esc(planLabel(p))}</p>
-    <p class="para">فعّال حتى ${esc(new Date(p.until).toLocaleDateString('ar-EG'))}.</p>
-    <button type="button" class="btn" data-unplan>إزالة الاشتراك من الجهاز</button>
+    <p class="planstate-title">${esc(t('plans.current', { plan: planLabel(p) }))}</p>
+    <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}.</p>
+    <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   <div class="tiers">
-    ${plans.map((t) => `
-      <div class="tier${t.badge ? ' featured' : ''}">
-        ${t.badge ? `<span class="badge">${esc(t.badge)}</span>` : ''}
-        <p class="tier-name">${esc(t.name)}</p>
-        <p class="tier-price">${priceLine(planPrice(t))}<span class="per">/ ${esc(t.period)}</span></p>
-        <p class="tier-tag">${esc(t.tagline)}</p>
-        <ul class="bullets">${t.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
-        ${t.notIncluded.length ? `<p class="tier-missing">مش داخل: ${t.notIncluded.map((x) => esc(x)).join(' · ')}</p>` : ''}
-        <div class="actions"><a class="btn primary" href="#/checkout/p/${esc(t.id)}">اختار ${esc(t.name)}</a></div>
+    ${plans.map((pl) => `
+      <div class="tier${pl.badge ? ' featured' : ''}">
+        ${pl.badge ? `<span class="badge">${esc(pl.badge)}</span>` : ''}
+        <p class="tier-name">${esc(pl.name)}</p>
+        <p class="tier-price">${priceLine(planPrice(pl))}<span class="per">/ ${esc(periodLabel(pl.period))}</span></p>
+        <p class="tier-tag">${esc(pl.tagline)}</p>
+        <ul class="bullets">${pl.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+        ${pl.notIncluded.length ? `<p class="tier-missing">${esc(t('plans.notIncluded', { list: pl.notIncluded.join(' · ') }))}</p>` : ''}
+        <div class="actions"><a class="btn primary" href="#/checkout/p/${esc(pl.id)}">${esc(t('plans.choose', { plan: pl.name }))}</a></div>
       </div>`).join('')}
   </div>
   <section class="block">
-    <h2>عندك كود شراء؟</h2>
-    <p class="para">لو اشتريت من المتجر ووصلك كود، اكتبه في صفحة التفعيل وبيتأكد من السيرفر على طول.</p>
-    <div class="actions"><a class="btn primary" href="#/unlock">فعّل بكود الشراء</a></div>
+    <h2>${esc(t('plans.haveCode'))}</h2>
+    <p class="para">${esc(t('plans.haveCodeBody'))}</p>
+    <div class="actions"><a class="btn primary" href="#/unlock">${esc(t('plans.activateWithCode'))}</a></div>
   </section>
   <section class="block">
-    <h2>فعّل اشتراكك بكود</h2>
-    <p class="para">بعد ما التحويل يتأكد، الفريق بيبعتلك كود تفعيل. اكتبه هنا وهيفتح الدروس على الجهاز ده. مفيش تفعيل ذاتي: الكود بييجي من الفريق بعد مراجعة الدفع.</p>
+    <h2>${esc(t('plans.activateTitle'))}</h2>
+    <p class="para">${esc(t('plans.activateBody'))}</p>
     <form class="codeform" data-codeform>
       <input type="text" name="code" placeholder="GU-P-ALL-20270101-XXXX" autocomplete="off" spellcheck="false" dir="ltr">
-      <button class="btn primary" type="submit">فعّل</button>
+      <button class="btn primary" type="submit">${esc(t('plans.activateBtn'))}</button>
     </form>
     <p class="code-result" hidden></p>
   </section>
