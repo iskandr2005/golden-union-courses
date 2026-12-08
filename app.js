@@ -894,6 +894,14 @@ window.addEventListener('hashchange', render);
 render();
 
 if ('serviceWorker' in navigator) {
+    // لما نسخة جديدة تاخد التحكم، الصفحة بتعمل تحديث واحد عشان المستخدم يشوف أحدث نسخة.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloading) return;
+        reloading = true;
+        window.location.reload();
+    });
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
