@@ -2,14 +2,14 @@
 // مصر أرخص سوق، والخليج أعلى، وباقي العالم بالدولار.
 
 export const markets = {
-    EG: { name: 'مصر', currency: 'EGP', plans: [600, 1200, 1800], books: { core: 399, standard: 349 }, bundle: 2999 },
-    SA: { name: 'السعودية', currency: 'SAR', plans: [99, 249, 449], books: { core: 69, standard: 59 }, bundle: 399 },
-    AE: { name: 'الإمارات', currency: 'AED', plans: [99, 249, 449], books: { core: 69, standard: 59 }, bundle: 399 },
-    KW: { name: 'الكويت', currency: 'KWD', plans: [9, 22, 39], books: { core: 6, standard: 5 }, bundle: 35 },
-    QA: { name: 'قطر', currency: 'QAR', plans: [99, 249, 449], books: { core: 69, standard: 59 }, bundle: 399 },
-    BH: { name: 'البحرين', currency: 'BHD', plans: [10, 25, 45], books: { core: 7, standard: 6 }, bundle: 39 },
-    OM: { name: 'عُمان', currency: 'OMR', plans: [10, 25, 45], books: { core: 7, standard: 6 }, bundle: 39 },
-    ROW: { name: 'باقي العالم', currency: 'USD', plans: [25, 59, 99], books: { core: 19, standard: 15 }, bundle: 99 }
+    EG: { name: 'مصر', currency: 'EGP', plans: [349, 649, 899], books: { core: 249, standard: 199 }, bundle: 1299 },
+    SA: { name: 'السعودية', currency: 'SAR', plans: [79, 159, 249], books: { core: 49, standard: 39 }, bundle: 239 },
+    AE: { name: 'الإمارات', currency: 'AED', plans: [79, 159, 249], books: { core: 49, standard: 39 }, bundle: 239 },
+    KW: { name: 'الكويت', currency: 'KWD', plans: [7, 15, 21], books: { core: 4.5, standard: 3.5 }, bundle: 22 },
+    QA: { name: 'قطر', currency: 'QAR', plans: [79, 159, 249], books: { core: 49, standard: 39 }, bundle: 239 },
+    BH: { name: 'البحرين', currency: 'BHD', plans: [8, 16, 24], books: { core: 5, standard: 4 }, bundle: 24 },
+    OM: { name: 'عُمان', currency: 'OMR', plans: [8, 16, 24], books: { core: 5, standard: 4 }, bundle: 24 },
+    ROW: { name: 'باقي العالم', currency: 'USD', plans: [19, 39, 59], books: { core: 12, standard: 9 }, bundle: 59 }
 };
 
 export const marketOf = (countryCode) => (markets[countryCode] ? countryCode : 'ROW');

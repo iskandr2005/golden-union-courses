@@ -753,3 +753,9 @@ div.chap { cursor: default; }
   content: ''; width: 8px; height: 8px; border-radius: 50%;
   background: #c2410c; display: inline-block; margin-inline-start: 6px;
 }
+
+/* بوابة التسجيل: مفيش تنقل ولا شريط بلد قبل الحساب */
+body.gated .tabbar,
+body.gated .accountchip,
+body.gated .countrychip { display: none !important; }
+body.gated .appbar .topbar-tools .langsel { display: flex; }

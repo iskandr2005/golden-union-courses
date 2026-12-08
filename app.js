@@ -10,7 +10,7 @@ import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 import { checkLicense, normKey } from './license.js';
 import { applyLang, setLang, lang, t, plural } from './i18n.js';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync } from './auth.js';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry } from './auth.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -120,7 +120,8 @@ const currency = () => market().currency;
 
 function fmt(amount, cur = currency()) {
     const c = currencies[cur] || currencies.USD;
-    const n = Number(amount).toLocaleString('en-US', { minimumFractionDigits: c.decimals, maximumFractionDigits: c.decimals });
+    // من غير أصفار زيادة: 4.5 د.ك تفضل 4.5، و199 تفضل 199.
+    const n = Number(amount).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: Math.max(2, c.decimals) });
     return c.before ? `${c.short}${n}` : `${n} ${c.short}`;
 }
 
@@ -2001,8 +2002,113 @@ app.addEventListener('submit', (e) => {
     setTimeout(render, 900);
 });
 
+
+// ---------- بوابة التسجيل ----------
+// مفيش أي واجهة قبل الحساب: التطبيق بيقف على شاشة التسجيل، والبلد جزء من التسجيل.
+const gate = { ready: false, user: null, country: null, mode: 'signup', err: '', busy: false };
+
+function countryOptions(selected) {
+    const list = countries.slice().sort((a, b) => a.ar.localeCompare(b.ar, 'ar'));
+    return `<option value="">${esc(t('gate.pick'))}</option>`
+        + list.map((c) => `<option value="${esc(c.c)}"${c.c === selected ? ' selected' : ''}>${esc(lang() === 'ar' ? c.ar : (c.en || c.ar))}</option>`).join('');
+}
+
+function renderGate() {
+    const needsCountry = !!(gate.user && !gate.country);
+    const isUp = gate.mode === 'signup';
+    document.body.classList.add('gated');
+    app.innerHTML = `
+  <section class="head">
+    <h1>${esc(t(needsCountry ? 'gate.countryTitle' : 'gate.title'))}</h1>
+    <p class="intro">${esc(t(needsCountry ? 'gate.countryIntro' : 'gate.intro'))}</p>
+  </section>
+  <section class="block acct">
+    ${needsCountry ? '' : `<div class="accttabs" role="tablist">
+      <button type="button" class="accttab${isUp ? ' on' : ''}" id="gateUp" role="tab" aria-selected="${isUp}">${esc(t('account.signup'))}</button>
+      <button type="button" class="accttab${isUp ? '' : ' on'}" id="gateIn" role="tab" aria-selected="${!isUp}">${esc(t('account.signin'))}</button>
+    </div>`}
+    ${gate.err ? `<p class="acctmsg err">${esc(gate.err)}</p>` : ''}
+    <form id="gateForm" class="acctform" novalidate>
+      ${(!needsCountry && isUp) ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
+      ${needsCountry ? '' : `<label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
+      <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>`}
+      <label class="field"><span>${esc(t('gate.country'))}</span>
+        <select name="country" required>${countryOptions(gate.country || '')}</select>
+        <small class="note">${esc(t('gate.countryHint'))}</small>
+      </label>
+      <div class="actions"><button class="btn primary" type="submit"${gate.busy ? ' disabled' : ''}>${esc(needsCountry ? t('gate.save') : (isUp ? t('account.doSignup') : t('account.doSignin')))}</button></div>
+    </form>
+  </section>`;
+    const form = document.getElementById('gateForm');
+    if (form) form.addEventListener('submit', onGateSubmit);
+    const up = document.getElementById('gateUp');
+    if (up) up.addEventListener('click', () => { gate.mode = 'signup'; gate.err = ''; renderGate(); });
+    const inn = document.getElementById('gateIn');
+    if (inn) inn.addEventListener('click', () => { gate.mode = 'signin'; gate.err = ''; renderGate(); });
+}
+
+function openApp() {
+    document.body.classList.remove('gated');
+    render();
+}
+
+async function onGateSubmit(ev) {
+    ev.preventDefault();
+    if (gate.busy) return;
+    const form = ev.currentTarget;
+    const country = (form.country && form.country.value) || '';
+    if (!country) { gate.err = t('gate.needCountry'); renderGate(); return; }
+    gate.busy = true; gate.err = ''; renderGate();
+    try {
+        if (gate.user && !gate.country) {
+            await saveCountry(gate.user.uid, country);
+            gate.country = country;
+            state.accountCountry = country;
+            gate.busy = false;
+            openApp();
+            return;
+        }
+        const email = ((form.email && form.email.value) || '').trim();
+        const password = (form.password && form.password.value) || '';
+        const name = ((form.name && form.name.value) || '').trim();
+        if (!email || !password) { gate.busy = false; gate.err = t('auth.missing'); renderGate(); return; }
+        const res = gate.mode === 'signup' ? await signUp(email, password, name) : await signIn(email, password);
+        if (!res.ok) { gate.busy = false; gate.err = t(res.key); renderGate(); return; }
+        gate.user = currentUser();
+        if (gate.mode === 'signup') {
+            await saveCountry(gate.user.uid, country);
+            gate.country = country;
+        } else {
+            const prof = await loadProfile(gate.user.uid).catch(() => null);
+            gate.country = prof && prof.country ? prof.country : null;
+        }
+        gate.busy = false;
+        if (!gate.country) { renderGate(); return; }
+        state.accountCountry = gate.country;
+        openApp();
+    } catch (e) {
+        gate.busy = false; gate.err = t('auth.generic'); renderGate();
+    }
+}
+
+async function bootGate() {
+    try {
+        const s = await restoreSession();
+        if (s && s.user) {
+            gate.user = s.user;
+            const prof = await loadProfile(s.user.uid).catch(() => null);
+            gate.country = prof && prof.country ? prof.country : null;
+        }
+    } catch (e) { /* بدون نت: الشاشة بتفضل على التسجيل */ }
+    gate.ready = true;
+    if (gate.user && gate.country) state.accountCountry = gate.country;
+    render();
+}
+
 function render() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+    if (!gate.ready) { app.innerHTML = `<section class="head"><p class="intro">${esc(t('common.loading'))}</p></section>`; return; }
+    if (!gate.user || !gate.country) { renderGate(); return; }
     if (parts[0] !== 'unlock') licPending = null;
     if (parts[0] === 't' && parts[1] && fieldMeta[parts[1]] && !isLoaded(parts[1])) {
         app.innerHTML = `<section class="head"><h1>${esc(t('loading.track'))}</h1><p class="intro">${esc(t('common.loading'))}</p></section>`;
@@ -2101,7 +2207,7 @@ function render() {
 
 window.addEventListener('hashchange', render);
 applyLang();
-render();
+bootGate();
 initLicense();
 
 const langSel = document.getElementById('langSel');

@@ -233,6 +233,22 @@ export async function resendVerify() {
     }
 }
 
+// ---------- بيانات الحساب ----------
+// البلد بيتحفظ مع الحساب مرة واحدة وقت التسجيل، ومش بيتقرا من المتصفح تاني.
+export async function loadProfile(uid) {
+    await initAuth();
+    const mod = await import(`${SDK}firebase-firestore.js`);
+    const snap = await mod.getDoc(mod.doc(dbRef, 'users', uid));
+    return snap.exists() ? snap.data() : null;
+}
+
+export async function saveCountry(uid, country) {
+    await initAuth();
+    const mod = await import(`${SDK}firebase-firestore.js`);
+    await mod.setDoc(mod.doc(dbRef, 'users', uid), { country, countrySetAt: mod.serverTimestamp() }, { merge: true });
+    return { ok: true };
+}
+
 // بيسترجع الجلسة اللي على الجهاز (لو فيه)، وبيزامن لو النت متاح.
 export async function restoreSession() {
     await initAuth();
