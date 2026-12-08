@@ -1,7 +1,7 @@
 import { courses, sections, stagesOf } from './catalog.js';
 import { labs, labById, renderLab, initLab } from './labs.js';
 import { lessonContent, contentReady } from './content/index.js';
-import { plans, planById, markets, marketOf, currencies, payment, checkoutNote } from './store-plans.js';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js';
 import { countries, countryByCode } from './countries.js';
 import { books, bookById, booksOfField, bundle } from './store-books.js';
 import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
@@ -112,7 +112,10 @@ function detectCountry() {
 
 const state = { country: detectCountry(), q: '' };
 
-const market = () => markets[marketOf(state.country)];
+// بلد الحساب هو المصدر الوحيد دلوقتي. وقت الدفع بيتحول لبلد وسيلة الدفع،
+// والقرار كله في resolveMarket مش متفرق على الصفحات.
+const accountCountry = () => (state.accountCountry || null);
+const market = () => markets[resolveMarket({ accountCountry: accountCountry() })];
 const currency = () => market().currency;
 
 function fmt(amount, cur = currency()) {

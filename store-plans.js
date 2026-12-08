@@ -14,6 +14,14 @@ export const markets = {
 
 export const marketOf = (countryCode) => (markets[countryCode] ? countryCode : 'ROW');
 
+// سعر السوق بيتحدد هنا وبس. وقت الدفع: بلد وسيلة الدفع هو الحقيقة.
+// بلد الحساب بديل لما مفيش دفع، وآخر حل ROW.
+export function resolveMarket({ paymentCountry = null, accountCountry = null } = {}) {
+    if (paymentCountry && markets[paymentCountry]) return paymentCountry;
+    if (accountCountry && markets[accountCountry]) return accountCountry;
+    return 'ROW';
+}
+
 export const currencies = {
     EGP: { name: 'الجنيه المصري', short: 'ج.م', decimals: 0, before: false },
     SAR: { name: 'الريال السعودي', short: 'ر.س', decimals: 0, before: false },
