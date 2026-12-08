@@ -1,4 +1,5 @@
 // مختبر الأمن السيبراني: تمارين بتتحل في المتصفح، مفيش أي حاجة بتتنفّذ على نظام حقيقي.
+import { t } from './i18n.js';
 // الإجابة بتتقارن بالـ hash، فالحل مش مكتوب في الكود بشكل مباشر.
 
 export const cyberExercises = [
@@ -185,24 +186,24 @@ function cyberHtml() {
       <p class="para">${esc(ex.brief)}</p>
       <pre class="lab-payload">${esc(ex.payload)}</pre>
       <div class="lab-row">
-        <input class="lab-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="GU{...}" aria-label="الإجابة">
-        <button class="btn primary" data-act="check">تحقّق</button>
+        <input class="lab-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="GU{...}" aria-label="${esc(t('lab.answerAria'))}">
+        <button class="btn primary" data-act="check">${esc(t('lab.check'))}</button>
       </div>
       <p class="lab-feedback" role="status"></p>
       <div class="lab-helpers">
-        <button class="lab-link" data-act="hint">تلميح</button>
+        <button class="lab-link" data-act="hint">${esc(t('lab.hint'))}</button>
       </div>
       <p class="lab-hint" hidden></p>
     </article>`).join('');
     return `
     <section class="head">
       <h1>مختبر الأمن السيبراني</h1>
-      <p class="fact">10 تمارين</p>
-      <p class="intro">كل تمرين فيه بيانات مشفّرة وعلم (flag) شكله GU{...}. فكّها واكتب العلم في الخانة. كل حاجة بتتحل في المتصفح: مفيش أي تمرين بيلمس نظام حقيقي أو شبكة حقيقية.</p>
+      <p class="fact">${esc(t('lab.exerciseCount', { n: cyberExercises.length }))}</p>
+      <p class="intro">${esc(t('lab.cyberIntro'))}</p>
     </section>
     <div class="lab-list">${cards}</div>
-    <p class="note">التحقق بيحصل محليًا على جهازك، والإجابة مخزّنة كبصمة (hash) مش كنص.</p>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <p class="note">${esc(t('lab.checkLocal'))}</p>
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function codeHtml() {
@@ -210,10 +211,10 @@ function codeHtml() {
     return `
     <section class="head">
       <h1>مختبر البرمجة</h1>
-      <p class="fact">تشغيل مباشر</p>
-      <p class="intro">اكتب HTML و CSS و JavaScript وشوف النتيجة فورًا. الكود بيشتغل في إطار معزول جوه المتصفح، ومش بيوصل لملفاتك ولا لحساباتك.</p>
+      <p class="fact">${esc(t('lab.codeFact'))}</p>
+      <p class="intro">${esc(t('lab.codeIntro'))}</p>
     </section>
-    <h2>تمارين</h2>
+    <h2>${esc(t('lab.exercises'))}</h2>
     <ol class="lab-tasks">
       <li>اعمل صفحة فيها عنوان باسمك، وفقرة تعريف، وزرار بيغيّر لون الخلفية.</li>
       <li>اعمل قائمة بثلاث كورسات، وخلي كل عنصر يبقى لينك.</li>
@@ -221,51 +222,51 @@ function codeHtml() {
       <li>اكتب دالة JavaScript بتاخد رقم وترجّع مربعه، واطبع الناتج في الصفحة.</li>
     </ol>
     <div class="lab-editor">
-      <textarea id="lab-code" spellcheck="false" aria-label="الكود">${esc(start)}</textarea>
-      <button class="btn primary" data-act="run">شغّل الكود</button>
-      <div class="lab-frame-wrap"><iframe id="lab-frame" sandbox="allow-scripts" title="نتيجة الكود"></iframe></div>
+      <textarea id="lab-code" spellcheck="false" aria-label="${esc(t('lab.codeAria'))}">${esc(start)}</textarea>
+      <button class="btn primary" data-act="run">${esc(t('lab.run'))}</button>
+      <div class="lab-frame-wrap"><iframe id="lab-frame" sandbox="allow-scripts" title="${esc(t('lab.frameTitle'))}"></iframe></div>
     </div>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function netHtml() {
     return `
     <section class="head">
       <h1>مختبر الشبكات</h1>
-      <p class="fact">حاسبة + تمارين</p>
-      <p class="intro">اكتب عنوان IP وطول البادئة، وشوف بيانات الشبكة: عنوان الشبكة، البث، المدى المتاح، وعدد الأجهزة.</p>
+      <p class="fact">${esc(t('lab.netFact'))}</p>
+      <p class="intro">${esc(t('lab.netIntro'))}</p>
     </section>
-    <h2>حاسبة الشبكة الفرعية</h2>
+    <h2>${esc(t('lab.subnetCalc'))}</h2>
     <div class="lab-row">
-      <input class="lab-input" id="net-ip" value="192.168.10.37" aria-label="عنوان IP">
-      <input class="lab-input lab-small" id="net-prefix" value="26" aria-label="طول البادئة">
-      <button class="btn primary" data-act="calc">احسب</button>
+      <input class="lab-input" id="net-ip" value="192.168.10.37" aria-label="${esc(t('lab.ipAria'))}">
+      <input class="lab-input lab-small" id="net-prefix" value="26" aria-label="${esc(t('lab.prefixAria'))}">
+      <button class="btn primary" data-act="calc">${esc(t('lab.calc'))}</button>
     </div>
     <dl class="lab-out" id="net-out"></dl>
-    <h2>تمارين</h2>
+    <h2>${esc(t('lab.exercises'))}</h2>
     <div class="lab-list">
       <article class="lab-card" data-q="net1">
         <h3>1. كام جهاز متاح في /28؟</h3>
-        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="الإجابة"><button class="btn" data-act="checknum" data-answer="14">تحقّق</button></div>
+        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="${esc(t('lab.answerAria'))}"><button class="btn" data-act="checknum" data-answer="14">${esc(t('lab.check'))}</button></div>
         <p class="lab-feedback" role="status"></p>
       </article>
       <article class="lab-card" data-q="net2">
         <h3>2. عنوان الشبكة لـ 10.0.5.200/24؟</h3>
-        <div class="lab-row"><input class="lab-input" aria-label="الإجابة"><button class="btn" data-act="checktext" data-answer="10.0.5.0">تحقّق</button></div>
+        <div class="lab-row"><input class="lab-input" aria-label="${esc(t('lab.answerAria'))}"><button class="btn" data-act="checktext" data-answer="10.0.5.0">${esc(t('lab.check'))}</button></div>
         <p class="lab-feedback" role="status"></p>
       </article>
       <article class="lab-card" data-q="net3">
         <h3>3. قناع الشبكة (netmask) لـ /26؟</h3>
-        <div class="lab-row"><input class="lab-input" aria-label="الإجابة"><button class="btn" data-act="checktext" data-answer="255.255.255.192">تحقّق</button></div>
+        <div class="lab-row"><input class="lab-input" aria-label="${esc(t('lab.answerAria'))}"><button class="btn" data-act="checktext" data-answer="255.255.255.192">${esc(t('lab.check'))}</button></div>
         <p class="lab-feedback" role="status"></p>
       </article>
       <article class="lab-card" data-q="net4">
         <h3>4. البورت الافتراضي لـ HTTPS؟</h3>
-        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="الإجابة"><button class="btn" data-act="checknum" data-answer="443">تحقّق</button></div>
+        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="${esc(t('lab.answerAria'))}"><button class="btn" data-act="checknum" data-answer="443">${esc(t('lab.check'))}</button></div>
         <p class="lab-feedback" role="status"></p>
       </article>
     </div>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function dataHtml() {
@@ -273,45 +274,45 @@ function dataHtml() {
     const qs = dataQuestions.map((q, i) => `
       <article class="lab-card" data-q="d${i}">
         <h3>${i + 1}. ${esc(q.q)}</h3>
-        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="الإجابة"><button class="btn" data-act="checknum" data-answer="${q.answer}">تحقّق</button></div>
+        <div class="lab-row"><input class="lab-input lab-small" type="number" aria-label="${esc(t('lab.answerAria'))}"><button class="btn" data-act="checknum" data-answer="${q.answer}">${esc(t('lab.check'))}</button></div>
         <p class="lab-feedback" role="status"></p>
-        <button class="lab-link" data-act="hint">تلميح</button>
+        <button class="lab-link" data-act="hint">${esc(t('lab.hint'))}</button>
         <p class="lab-hint" hidden>${esc(q.hint)}</p>
       </article>`).join('');
     return `
     <section class="head">
       <h1>مختبر البيانات</h1>
-      <p class="fact">12 صف</p>
-      <p class="intro">دي بيانات إيراد شركة صغيرة على أربع شهور وثلاثة مجالات. اقراها كويس وجاوب على الأسئلة بالأرقام.</p>
+      <p class="fact">${esc(t('lab.dataFact'))}</p>
+      <p class="intro">${esc(t('lab.dataIntro'))}</p>
     </section>
     <table class="lab-table">
-      <thead><tr><th>الشهر</th><th>المجال</th><th>الإيراد</th></tr></thead>
+      <thead><tr><th>${esc(t('lab.thMonth'))}</th><th>${esc(t('lab.thField'))}</th><th>${esc(t('lab.thRevenue'))}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>
     <div class="lab-list">${qs}</div>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function designHtml() {
     return `
     <section class="head">
       <h1>مختبر التصميم</h1>
-      <p class="fact">فحص تباين</p>
-      <p class="intro">التباين هو الفرق بين لون النص ولون الخلفية. المعيار العالمي (WCAG) بيطلب 4.5 على الأقل للنص العادي، و3 للنص الكبير.</p>
+      <p class="fact">${esc(t('lab.designFact'))}</p>
+      <p class="intro">${esc(t('lab.designIntro'))}</p>
     </section>
     <div class="lab-row">
-      <label class="lab-field">لون النص <input type="color" id="c-fg" value="#111827"></label>
-      <label class="lab-field">لون الخلفية <input type="color" id="c-bg" value="#ffffff"></label>
+      <label class="lab-field">${esc(t('lab.fgColor'))} <input type="color" id="c-fg" value="#111827"></label>
+      <label class="lab-field">${esc(t('lab.bgColor'))} <input type="color" id="c-bg" value="#ffffff"></label>
     </div>
-    <div class="lab-preview" id="c-preview"><span>نموذج نص بالحجم العادي</span><b>عنوان كبير</b></div>
+    <div class="lab-preview" id="c-preview"><span>${esc(t('lab.previewNormal'))}</span><b>${esc(t('lab.previewBig'))}</b></div>
     <dl class="lab-out" id="c-out"></dl>
-    <p class="note">جرّب ألوان العلامة بتاعتك: الأخضر الغامق على الأبيض، والأبيض على الأخضر.</p>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <p class="note">${esc(t('lab.designNote'))}</p>
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function langHtml() {
     const blocks = Object.entries(langDrills).map(([code, items]) => {
-        const title = code === 'en' ? 'إنجليزي' : code === 'fr' ? 'فرنساوي' : 'ألماني';
+        const title = code === 'en' ? t('lab.langEn') : code === 'fr' ? t('lab.langFr') : t('lab.langDe');
         const cards = items.map((it, i) => `
         <article class="lab-card" data-q="${code}${i}">
           <h3 class="lab-q" dir="auto">${esc(it.q)}</h3>
@@ -323,25 +324,25 @@ function langHtml() {
     return `
     <section class="head">
       <h1>مختبر اللغات</h1>
-      <p class="fact">16 سؤال</p>
-      <p class="intro">اختبر مفرداتك وقواعدك في الإنجليزي والفرنساوي والألماني. كل إجابة بتتصحّح فورًا.</p>
+      <p class="fact">${esc(t('lab.langFact'))}</p>
+      <p class="intro">${esc(t('lab.langIntro'))}</p>
     </section>
     ${blocks}
-    <a class="back" href="#/">كل المجالات</a>`;
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 function skillsHtml() {
     return `
     <section class="head">
       <h1>مختبر المهارات المكتبية</h1>
-      <p class="fact">اختبار كتابة</p>
-      <p class="intro">السرعة في الكتابة على الكيبورد بتفرق في كل شغل مكتبي. اكتب السطر اللي تحت زي ما هو، والنتيجة بتتحسب بالكلمة في الدقيقة والدقة.</p>
+      <p class="fact">${esc(t('lab.skillsFact'))}</p>
+      <p class="intro">${esc(t('lab.skillsIntro'))}</p>
     </section>
     <p class="lab-target" id="t-target">${esc(typingText)}</p>
-    <textarea class="lab-type" id="t-input" rows="3" aria-label="اكتب هنا"></textarea>
+    <textarea class="lab-type" id="t-input" rows="3" aria-label="${esc(t('lab.typeAria'))}"></textarea>
     <dl class="lab-out" id="t-out"></dl>
-    <p class="note">العدّاد بيبدأ أول ما تكتب أول حرف.</p>
-    <a class="back" href="#/">كل المجالات</a>`;
+    <p class="note">${esc(t('lab.skillsNote'))}</p>
+    <a class="back" href="#/">${esc(t('lab.backAll'))}</a>`;
 }
 
 // ===== تشغيل المختبر =====
@@ -365,14 +366,14 @@ function initCyber() {
             const act = ev.target.dataset.act;
             if (act === 'hint') { hint.hidden = !hint.hidden; hint.textContent = ex.hint; return; }
             if (act !== 'check') return;
-            if (!input.value.trim()) { feedback.textContent = 'اكتب العلم الأول.'; feedback.className = 'lab-feedback bad'; return; }
+            if (!input.value.trim()) { feedback.textContent = t('lab.enterFlag'); feedback.className = 'lab-feedback bad'; return; }
             const ok = await checkAnswer(input.value, ex);
             if (ok) {
-                feedback.textContent = `صح. العلم هو ${ex.solution}`;
+                feedback.textContent = t('lab.correctFlag', { x: ex.solution });
                 feedback.className = 'lab-feedback good';
                 input.disabled = true;
             } else {
-                feedback.textContent = 'مش ده. راجع التلميح وجرّب تاني.';
+                feedback.textContent = t('lab.wrongFlag');
                 feedback.className = 'lab-feedback bad';
             }
         });
@@ -396,7 +397,7 @@ function initNet() {
         const parts = ip.value.trim().split('.').map(Number);
         const p = Math.max(0, Math.min(32, Number(prefix.value) || 0));
         if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-            out.innerHTML = '<dt>خطأ</dt><dd>اكتب عنوان زي 192.168.10.37</dd>';
+            out.innerHTML = `<dt>${esc(t('lab.errHead'))}</dt><dd>${esc(t('lab.badIp'))}</dd>`;
             return;
         }
         const val = ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
@@ -407,12 +408,12 @@ function initNet() {
         const total = Math.pow(2, 32 - p);
         const usable = p >= 31 ? 0 : total - 2;
         out.innerHTML = `
-          <dt>عنوان الشبكة</dt><dd>${fmt(net)}/${p}</dd>
-          <dt>قناع الشبكة</dt><dd>${fmt(mask)}</dd>
-          <dt>عنوان البث</dt><dd>${fmt(bcast)}</dd>
-          <dt>أول عنوان متاح</dt><dd>${usable ? fmt(net + 1) : 'لا يوجد'}</dd>
-          <dt>آخر عنوان متاح</dt><dd>${usable ? fmt(bcast - 1) : 'لا يوجد'}</dd>
-          <dt>عدد الأجهزة المتاحة</dt><dd>${usable.toLocaleString('en-US')}</dd>`;
+          <dt>${esc(t('lab.dtNetwork'))}</dt><dd>${fmt(net)}/${p}</dd>
+          <dt>${esc(t('lab.dtMask'))}</dt><dd>${fmt(mask)}</dd>
+          <dt>${esc(t('lab.dtBcast'))}</dt><dd>${fmt(bcast)}</dd>
+          <dt>${esc(t('lab.dtFirst'))}</dt><dd>${usable ? fmt(net + 1) : esc(t('lab.none'))}</dd>
+          <dt>${esc(t('lab.dtLast'))}</dt><dd>${usable ? fmt(bcast - 1) : esc(t('lab.none'))}</dd>
+          <dt>${esc(t('lab.dtHosts'))}</dt><dd>${usable.toLocaleString('en-US')}</dd>`;
     };
     document.querySelector('[data-act="calc"]').addEventListener('click', calc);
     calc();
@@ -426,9 +427,9 @@ function initData() {
             const feedback = card.querySelector('.lab-feedback');
             const want = Number(btn.dataset.answer);
             const got = Number(String(input.value).replace(/[, ]/g, ''));
-            if (!input.value.trim() || Number.isNaN(got)) { feedback.textContent = 'اكتب رقم.'; feedback.className = 'lab-feedback bad'; return; }
-            if (Math.abs(got - want) < 0.51) { feedback.textContent = 'صح.'; feedback.className = 'lab-feedback good'; }
-            else { feedback.textContent = 'مش مظبوط. راجع الحساب أو التلميح.'; feedback.className = 'lab-feedback bad'; }
+            if (!input.value.trim() || Number.isNaN(got)) { feedback.textContent = t('lab.enterNumber'); feedback.className = 'lab-feedback bad'; return; }
+            if (Math.abs(got - want) < 0.51) { feedback.textContent = t('lab.right'); feedback.className = 'lab-feedback good'; }
+            else { feedback.textContent = t('lab.wrongCalc'); feedback.className = 'lab-feedback bad'; }
         });
     });
     document.querySelectorAll('[data-act="hint"]').forEach((btn) => {
@@ -456,10 +457,10 @@ function initDesign() {
         const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
         const r = Math.round(ratio * 100) / 100;
         out.innerHTML = `
-          <dt>نسبة التباين</dt><dd>${r}:1</dd>
-          <dt>نص عادي (4.5)</dt><dd>${ratio >= 4.5 ? 'مقبول' : 'مرفوض'}</dd>
-          <dt>نص كبير (3.0)</dt><dd>${ratio >= 3 ? 'مقبول' : 'مرفوض'}</dd>
-          <dt>أعلى مستوى (7.0)</dt><dd>${ratio >= 7 ? 'مقبول' : 'مش متحقق'}</dd>`;
+          <dt>${esc(t('lab.dtRatio'))}</dt><dd>${r}:1</dd>
+          <dt>${esc(t('lab.dtNormal'))}</dt><dd>${ratio >= 4.5 ? esc(t('lab.pass')) : esc(t('lab.fail'))}</dd>
+          <dt>${esc(t('lab.dtLarge'))}</dt><dd>${ratio >= 3 ? esc(t('lab.pass')) : esc(t('lab.fail'))}</dd>
+          <dt>${esc(t('lab.dtAaa'))}</dt><dd>${ratio >= 7 ? esc(t('lab.pass')) : esc(t('lab.notMet'))}</dd>`;
     };
     fg.addEventListener('input', calc);
     bg.addEventListener('input', calc);
@@ -474,7 +475,7 @@ function initLang() {
             const ok = btn.dataset.ok === '1';
             card.querySelectorAll('.lab-option').forEach((b) => { b.disabled = true; b.classList.remove('right', 'wrong'); });
             btn.classList.add(ok ? 'right' : 'wrong');
-            feedback.textContent = ok ? 'صح.' : 'غلط. الإجابة الصح متلوّنة.';
+            feedback.textContent = ok ? t('lab.right') : t('lab.wrongQuiz');
             feedback.className = 'lab-feedback ' + (ok ? 'good' : 'bad');
             if (!ok) card.querySelector('[data-ok="1"]').classList.add('right');
         });
@@ -493,7 +494,7 @@ function initTyping() {
         const acc = typed.length ? Math.round((correct / typed.length) * 100) : 100;
         const mins = started ? Math.max((Date.now() - started) / 60000, 1 / 60) : 0;
         const wpm = started ? Math.round((typed.length / 5) / mins) : 0;
-        out.innerHTML = `<dt>الحروف المكتوبة</dt><dd>${typed.length} من ${target.length}</dd><dt>الدقة</dt><dd>${acc}%</dd><dt>السرعة</dt><dd>${wpm} كلمة/دقيقة</dd>`;
+        out.innerHTML = `<dt>${esc(t('lab.dtTyped'))}</dt><dd>${typed.length} / ${target.length}</dd><dt>${esc(t('lab.dtAccuracy'))}</dt><dd>${acc}%</dd><dt>${esc(t('lab.dtSpeed'))}</dt><dd>${esc(t('lab.wpm', { n: wpm }))}</dd>`;
     };
     input.addEventListener('input', update);
     update();
