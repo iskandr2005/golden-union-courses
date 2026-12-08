@@ -121,7 +121,12 @@ function fmt(amount, cur = currency()) {
     return c.before ? `${c.short}${n}` : `${n} ${c.short}`;
 }
 
+// الأسعار مقفولة لحد ما صاحب المشروع يوافق على جدول الأسعار.
+const PRICES_HIDDEN = true;
+const pricesHidden = () => PRICES_HIDDEN;
+
 function priceLine(amount) {
+    if (PRICES_HIDDEN) return `<span class="price">—</span>`;
     return `<span class="price">${esc(fmt(amount))}</span>`;
 }
 
@@ -137,11 +142,9 @@ function countryLabel() {
     return lang() === 'ar' ? c.ar : (c.en || c.ar);
 }
 
+// شريط البلد والعملة متشال من الواجهة: البلد بييجي من الحساب، ومفيش مقارنة أسعار.
 function countryBar() {
-    return `<div class="countrybar">
-      <a class="countrychip" href="#/country"><span>${esc(countryLabel())}</span><span class="chip-cur">${esc(curLabel())}</span></a>
-      <p class="countrybar-note">${esc(t('country.note'))}</p>
-    </div>`;
+    return '';
 }
 
 function countryListHtml() {
@@ -759,7 +762,10 @@ function plansPage() {
     <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}.</p>
     <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
-  <div class="tiers">
+  ${pricesHidden() ? `<div class="player-state soon">
+    <p class="ps-title">${esc(t('plans.gateTitle'))}</p>
+    <p>${esc(t('plans.gateBody'))}</p>
+  </div>` : `<div class="tiers">
     ${plans.map((pl) => `
       <div class="tier${pl.badge ? ' featured' : ''}">
         ${pl.badge ? `<span class="badge">${esc(pl.badge)}</span>` : ''}
@@ -770,7 +776,7 @@ function plansPage() {
         ${pl.notIncluded.length ? `<p class="tier-missing">${esc(t('plans.notIncluded', { list: pl.notIncluded.join(' · ') }))}</p>` : ''}
         <div class="actions"><a class="btn primary" href="#/checkout/p/${esc(pl.id)}">${esc(t('plans.choose', { plan: pl.name }))}</a></div>
       </div>`).join('')}
-  </div>
+  </div>`}
   <section class="block">
     <h2>${esc(t('plans.haveCode'))}</h2>
     <p class="para">${esc(t('plans.haveCodeBody'))}</p>
