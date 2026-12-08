@@ -2,7 +2,7 @@
 // مصر أرخص سوق، والخليج أعلى، وباقي العالم بالدولار.
 
 export const markets = {
-    EG: { name: 'مصر', currency: 'EGP', plans: [199, 499, 899], books: { core: 249, standard: 199 }, bundle: 1499 },
+    EG: { name: 'مصر', currency: 'EGP', plans: [249, 599, 999], books: { core: 299, standard: 249 }, bundle: 1799 },
     SA: { name: 'السعودية', currency: 'SAR', plans: [99, 249, 449], books: { core: 69, standard: 59 }, bundle: 399 },
     AE: { name: 'الإمارات', currency: 'AED', plans: [99, 249, 449], books: { core: 69, standard: 59 }, bundle: 399 },
     KW: { name: 'الكويت', currency: 'KWD', plans: [9, 22, 39], books: { core: 6, standard: 5 }, bundle: 35 },
