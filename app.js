@@ -9,7 +9,7 @@ import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadB
 import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 import { checkLicense, normKey } from './license.js';
-import { applyLang, setLang, lang, t } from './i18n.js';
+import { applyLang, setLang, lang, t, plural } from './i18n.js';
 import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync } from './auth.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
@@ -31,11 +31,36 @@ const sectionTitle = (id) => (sections.find((s) => s.id === id) || {}).title || 
 const courseById = (id) => courses.find((c) => c.id === id);
 
 // ---------- الحلقات ----------
-const EP_WORD = { one: 'حلقة واحدة', two: 'حلقتين', few: 'حلقات', many: 'حلقة' };
-const CHAP_WORD = { one: 'شابتر واحد', two: 'شابترين', few: 'شباتر', many: 'شابتر' };
-const LEVEL_WORD = { one: 'مستوى واحد', two: 'مستويين', few: 'مستويات', many: 'مستوى' };
-const UNIT_WORD = { one: 'وحدة واحدة', two: 'وحدتين', few: 'وحدات', many: 'وحدة' };
-const QUESTION_WORD = { one: 'سؤال واحد', two: 'سؤالين', few: 'أسئلة', many: 'سؤال' };
+const EP_WORD = {
+    ar: { one: 'حلقة واحدة', two: 'حلقتين', few: '{n} حلقات', many: '{n} حلقة', other: '{n} حلقة' },
+    en: { one: '{n} episode', other: '{n} episodes' },
+    fr: { one: '{n} épisode', other: '{n} épisodes' },
+    it: { one: '{n} episodio', other: '{n} episodi' }
+};
+const CHAP_WORD = {
+    ar: { one: 'شابتر واحد', two: 'شابترين', few: '{n} شباتر', many: '{n} شابتر', other: '{n} شابتر' },
+    en: { one: '{n} chapter', other: '{n} chapters' },
+    fr: { one: '{n} chapitre', other: '{n} chapitres' },
+    it: { one: '{n} capitolo', other: '{n} capitoli' }
+};
+const LEVEL_WORD = {
+    ar: { one: 'مستوى واحد', two: 'مستويين', few: '{n} مستويات', many: '{n} مستوى', other: '{n} مستوى' },
+    en: { one: '{n} level', other: '{n} levels' },
+    fr: { one: '{n} niveau', other: '{n} niveaux' },
+    it: { one: '{n} livello', other: '{n} livelli' }
+};
+const UNIT_WORD = {
+    ar: { one: 'وحدة واحدة', two: 'وحدتين', few: '{n} وحدات', many: '{n} وحدة', other: '{n} وحدة' },
+    en: { one: '{n} unit', other: '{n} units' },
+    fr: { one: '{n} module', other: '{n} modules' },
+    it: { one: '{n} modulo', other: '{n} moduli' }
+};
+const QUESTION_WORD = {
+    ar: { one: 'سؤال واحد', two: 'سؤالين', few: '{n} أسئلة', many: '{n} سؤال', other: '{n} سؤال' },
+    en: { one: '{n} question', other: '{n} questions' },
+    fr: { one: '{n} question', other: '{n} questions' },
+    it: { one: '{n} domanda', other: '{n} domande' }
+};
 const fmtDur = (sec) => {
     const h = Math.floor(sec / 3600);
     const m = Math.round((sec % 3600) / 60);
@@ -267,17 +292,40 @@ function toggleDone(courseId, index) {
 }
 
 // ---------- أدوات عرض ----------
+// العدّ بيتفوض لـ plural اللي بيعرف قواعد كل لغة، والأشكال نفسها لكل لغة.
 function count(n, forms) {
-    if (n === 1) return forms.one;
-    if (n === 2) return forms.two;
-    const mod = n % 100;
-    if (mod >= 3 && mod <= 10) return `${n} ${forms.few}`;
-    return `${n} ${forms.many}`;
+    return plural(n, forms);
 }
-const COURSE_WORD = { one: 'كورس واحد', two: 'كورسين', few: 'كورسات', many: 'كورس' };
-const FIELD_WORD = { one: 'مجال واحد', two: 'مجالين', few: 'مجالات', many: 'مجال' };
-const LESSON_WORD = { one: 'درس واحد', two: 'درسين', few: 'دروس', many: 'درس' };
-const BOOK_WORD = { one: 'كتاب واحد', two: 'كتابين', few: 'كتب', many: 'كتاب' };
+const COURSE_WORD = {
+    ar: { one: 'كورس واحد', two: 'كورسين', few: '{n} كورسات', many: '{n} كورس', other: '{n} كورس' },
+    en: { one: '{n} course', other: '{n} courses' },
+    fr: { one: '{n} cours', other: '{n} cours' },
+    it: { one: '{n} corso', other: '{n} corsi' }
+};
+const FIELD_WORD = {
+    ar: { one: 'مجال واحد', two: 'مجالين', few: '{n} مجالات', many: '{n} مجال', other: '{n} مجال' },
+    en: { one: '{n} field', other: '{n} fields' },
+    fr: { one: '{n} domaine', other: '{n} domaines' },
+    it: { one: '{n} settore', other: '{n} settori' }
+};
+const LESSON_WORD = {
+    ar: { one: 'درس واحد', two: 'درسين', few: '{n} دروس', many: '{n} درس', other: '{n} درس' },
+    en: { one: '{n} lesson', other: '{n} lessons' },
+    fr: { one: '{n} leçon', other: '{n} leçons' },
+    it: { one: '{n} lezione', other: '{n} lezioni' }
+};
+const ORDER_WORD = {
+    ar: { one: 'طلب واحد', two: 'طلبين', few: '{n} طلبات', many: '{n} طلب', other: '{n} طلب' },
+    en: { one: '{n} order', other: '{n} orders' },
+    fr: { one: '{n} commande', other: '{n} commandes' },
+    it: { one: '{n} ordine', other: '{n} ordini' }
+};
+const BOOK_WORD = {
+    ar: { one: 'كتاب واحد', two: 'كتابين', few: '{n} كتب', many: '{n} كتاب', other: '{n} كتاب' },
+    en: { one: '{n} book', other: '{n} books' },
+    fr: { one: '{n} livre', other: '{n} livres' },
+    it: { one: '{n} libro', other: '{n} libri' }
+};
 
 function planBanner(kind) {
     const p = planState();
@@ -305,34 +353,34 @@ function home() {
     const rest = sections.filter((s) => !live.includes(s));
     return `
   <section class="head">
-    <h1>كورسات Golden Union</h1>
-    <p class="fact">${count(series.length, COURSE_WORD)} · ${count(eps, EP_WORD)} · ${count(books.length, BOOK_WORD)} في المكتبة</p>
-    <p class="intro">كل كورسات الشركة في مكان واحد: حلقات فيديو مرتبة بالشابتر والتوقيت، من البرمجة والأمن السيبراني للتصميم والتسويق. أول حلقة في كل كورس مجانية، والباقي بيفتح بالاشتراك.</p>
+    <h1>${esc(t('app.title'))}</h1>
+    <p class="fact">${count(series.length, COURSE_WORD)} · ${count(eps, EP_WORD)} · ${count(books.length, BOOK_WORD)} ${esc(t('home.inLibrary'))}</p>
+    <p class="intro">${esc(t('home.intro'))}</p>
   </section>
   ${planBanner()}
   <section class="block">
-    <h2>ابدأ من هنا</h2>
-    <p class="para">${count(series.length, COURSE_WORD)} جاهزة بالكامل: ${count(eps, EP_WORD)} و${count(allChapters(), CHAP_WORD)}، كل حلقة بموضوعها وشابتراتها وتوقيتاتها. أول حلقة في كل كورس مفتوحة من غير اشتراك.</p>
+    <h2>${esc(t('home.startH'))}</h2>
+    <p class="para">${esc(t('home.startP', { courses: count(series.length, COURSE_WORD), episodes: count(eps, EP_WORD), chapters: count(allChapters(), CHAP_WORD) }))}</p>
     <div class="actions">
-      <a class="btn primary" href="#/s/dev">ابدأ مجال البرمجة</a>
-      <a class="btn" href="#/store">مكتبة الكتب</a>
+      <a class="btn primary" href="#/s/dev">${esc(t('home.startDev'))}</a>
+      <a class="btn" href="#/store">${esc(t('home.startBooks'))}</a>
     </div>
   </section>
   <section class="block">
-    <h2>المسارين</h2>
+    <h2>${esc(t('home.tracksH'))}</h2>
     <div class="grid">
       <a class="card" href="#/tracks">
-        <span class="card-head"><span class="card-title">المسار الكامل</span><span class="card-count">مدفوع</span></span>
-        <span class="card-blurb">من الصفر للاحتراف: مستويات ووحدات ودروس وامتحان في آخر كل وحدة، وشهادة بكود تحقق.</span>
+        <span class="card-head"><span class="card-title">${esc(t('home.fullTrack'))}</span><span class="card-count">${esc(t('home.paid'))}</span></span>
+        <span class="card-blurb">${esc(t('home.fullTrackBlurb'))}</span>
       </a>
       <a class="card" href="#/s/dev">
-        <span class="card-head"><span class="card-title">المسار المجاني</span><span class="card-count">${count(eps, EP_WORD)}</span></span>
-        <span class="card-blurb">الحلقات الأساسية، مفتوحة للكل، نفس اللي بينزل على يوتيوب.</span>
+        <span class="card-head"><span class="card-title">${esc(t('home.freeTrack'))}</span><span class="card-count">${count(eps, EP_WORD)}</span></span>
+        <span class="card-blurb">${esc(t('home.freeBlurb'))}</span>
       </a>
     </div>
   </section>
   <section class="block">
-    <h2>المجالات</h2>
+    <h2>${esc(t('home.fieldsH'))}</h2>
     <div class="grid">
       ${live.map((s) => {
         const list = seriesOf(s.id);
@@ -341,35 +389,35 @@ function home() {
         return `<a class="card" href="#/s/${s.id}">
           <span class="card-head"><span class="card-title">${esc(s.title)}</span><span class="card-count">${count(list.length || written.length, COURSE_WORD)}</span></span>
           <span class="card-blurb">${esc(s.blurb)}</span>
-          ${n ? `<span class="tag ready">${count(n, EP_WORD)} جاهزة</span>` : '<span class="tag ready">كورسات مكتوبة كاملة</span>'}
+          ${n ? `<span class="tag ready">${esc(t('home.readyCount', { episodes: count(n, EP_WORD) }))}</span>` : `<span class="tag ready">${esc(t('home.writtenTag'))}</span>`}
         </a>`;
       }).join('')}
     </div>
-    <p class="note">مجالات ${rest.map((s) => esc(s.title)).join(' · ')} بتتضاف بعد ما حلقاتها تخلص.</p>
+    <p class="note">${esc(t('home.fieldsNote', { fields: rest.map((s) => s.title).join(' · ') }))}</p>
   </section>
   <section class="block">
-    <h2>الاشتراك</h2>
+    <h2>${esc(t('home.subH'))}</h2>
     <div class="tiers-mini">
       ${plans.map((p) => `<a class="tier-mini" href="#/subscribe"><b>${esc(p.name)}</b><span>${priceLine(planPrice(p))} / ${esc(p.period)}</span></a>`).join('')}
     </div>
   </section>
   <section class="block">
-    <h2>المعامل</h2>
+    <h2>${esc(t('home.labsH'))}</h2>
     <ul class="bullets">${labs.map((l) => `<li><a class="inline" href="#/lab/${l.id}">${esc(l.title)}</a> · ${esc(l.summary)}</li>`).join('')}</ul>
-    <p class="note">المعامل مفتوحة للجميع دلوقتي: تمارين بتتحل في المتصفح من غير أي تنفيذ على جهازك.</p>
+    <p class="note">${esc(t('home.labsNote'))}</p>
   </section>
   <section class="block">
-    <h2>إزاي بيشتغل</h2>
+    <h2>${esc(t('home.howH'))}</h2>
     <ol class="steps">
-      <li>تختار المجال، وبعده الكورس اللي يناسبك.</li>
-      <li>تفتح الحلقة المجانية وتشوف الأسلوب والمحتوى قبل أي دفع.</li>
-      <li>تشترك في باقة، وتفعّل الاشتراك بكود بيوصلك من الفريق.</li>
-      <li>كل حلقات المجال بتفتح عندك على الجهاز.</li>
+      <li>${esc(t('home.how1'))}</li>
+      <li>${esc(t('home.how2'))}</li>
+      <li>${esc(t('home.how3'))}</li>
+      <li>${esc(t('home.how4'))}</li>
     </ol>
   </section>
   <section class="block">
-    <h2>المطوّر</h2>
-    <p class="para">التطبيق ده من تطوير <a class="inline" href="#/developer">هاني إسكندر</a>، مؤسس الشركة.</p>
+    <h2>${esc(t('home.devH'))}</h2>
+    <p class="para">${esc(t('home.devBefore'))} <a class="inline" href="#/developer">هاني إسكندر</a>${esc(t('home.devAfter'))}</p>
   </section>`;
 }
 
@@ -812,7 +860,7 @@ function ordersPage() {
     return `
   <section class="head">
     <h1>طلباتي</h1>
-    <p class="fact">${count(list.length, { one: 'طلب واحد', two: 'طلبين', few: 'طلبات', many: 'طلب' })}</p>
+    <p class="fact">${count(list.length, ORDER_WORD)}</p>
     <p class="intro">الطلب بيفضل «قيد المراجعة» لحد ما الفريق يأكد التحويل ويبعتلك كود التفعيل. مفيش تفعيل تلقائي.</p>
   </section>
   <div class="list">
