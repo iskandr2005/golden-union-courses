@@ -267,5 +267,35 @@ export function applyLang() {
     if (sel) sel.value = code;
 }
 
+// ---------- العدّ والجمع ----------
+// العربي عنده ست حالات (صفر/واحد/اتنين/من ٣ لـ ١٠/من ١١ لـ ٩٩/غير كده)،
+// والتلاتة التانية عندهم حالة واحدة للجمع. الدالة دي بتختار الحالة الصح
+// حسب اللغة وبترجع نص جاهز، فالشاشات مش محتاجة تعرف قواعد أي لغة.
+export function pluralCategory(n, code) {
+    const num = Math.abs(Number(n) || 0);
+    const isInt = Number.isInteger(num);
+    if (code === 'ar') {
+        if (num === 0) return 'zero';
+        if (num === 1) return 'one';
+        if (num === 2) return 'two';
+        if (isInt && num >= 3 && num <= 10) return 'few';
+        if (isInt && num >= 11 && num <= 99) return 'many';
+        return 'other';
+    }
+    if (code === 'fr') return num === 0 || num === 1 ? 'one' : 'other';
+    if (code === 'it') return num === 1 ? 'one' : 'other';
+    return num === 1 ? 'one' : 'other';
+}
+
+// plural(3, { ar: { few: '{n} وحدات' }, en: { other: '{n} units' } })
+export function plural(n, forms) {
+    const code = lang();
+    const has = !!(forms && forms[code]);
+    const table = (forms && (forms[code] || forms.ar)) || {};
+    const cat = pluralCategory(n, has ? code : 'ar');
+    const s = table[cat] !== undefined ? table[cat] : (table.other !== undefined ? table.other : '');
+    return String(s).split('{n}').join(String(n));
+}
+
 // مفاتيح الواجهة اللي لسه محتاجة ترجمة (بتتقرا من سكربت التغطية).
 export const DICT_KEYS = Object.keys(DICT.ar);
