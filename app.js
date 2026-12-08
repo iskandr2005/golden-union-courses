@@ -1805,7 +1805,7 @@ app.addEventListener('click', (e) => {
         const code = copy.closest('.codebox').querySelector('code');
         const text = code ? code.textContent : '';
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(() => { copy.textContent = 'اتنسخ'; setTimeout(() => { copy.textContent = 'نسخ'; }, 1500); }).catch(() => {});
+            navigator.clipboard.writeText(text).then(() => { copy.textContent = t('common.copied'); setTimeout(() => { copy.textContent = t('common.copy'); }, 1500); }).catch(() => {});
         }
         return;
     }
@@ -1846,7 +1846,7 @@ app.addEventListener('click', (e) => {
             const phone = form.querySelector('[name=phone]').value.trim();
             if (!name || !phone) {
                 const note = form.querySelector('.form-note');
-                if (note) { note.textContent = 'اكتب الاسم ورقم الموبايل الأول عشان الطلب يوصل صح.'; note.style.color = '#a33a2a'; }
+                if (note) { note.textContent = t('checkout.needContact'); note.style.color = '#a33a2a'; }
                 return;
             }
             store.set('gu.buyer', { name, phone });
@@ -1859,8 +1859,8 @@ app.addEventListener('click', (e) => {
         const num = copynum.dataset.copynum;
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(num).then(() => {
-                copynum.textContent = 'اتنسخ';
-                setTimeout(() => { copynum.textContent = 'انسخ الرقم'; }, 1600);
+                copynum.textContent = t('common.copied');
+                setTimeout(() => { copynum.textContent = t('pay.copyNum'); }, 1600);
             }).catch(() => {});
         }
         return;
@@ -1878,7 +1878,7 @@ app.addEventListener('click', (e) => {
         if (!name || !phone || !ref) {
             result.hidden = false;
             result.className = 'code-result bad';
-            result.textContent = 'اكتب الاسم والموبايل ورقم عملية التحويل قبل الإرسال.';
+            result.textContent = t('pay.needFields');
             return;
         }
         const orderId = 'GU-ORD-' + Math.random().toString(36).slice(2, 7).toUpperCase();
@@ -1900,7 +1900,7 @@ app.addEventListener('click', (e) => {
         window.open(`https://wa.me/201133149420?text=${encodeURIComponent(lines)}`, '_blank', 'noopener');
         result.hidden = false;
         result.className = 'code-result good';
-        result.textContent = 'اتسجل الطلب. الفريق بيراجع التحويل وبيبعتلك كود التفعيل.';
+        result.textContent = t('pay.sent');
         setTimeout(() => { location.hash = '#/orders'; }, 900);
         return;
     }
@@ -1988,7 +1988,7 @@ app.addEventListener('submit', (e) => {
     store.set('gu.plan', parsed.plan);
     result.hidden = false;
     result.className = 'code-result good';
-    result.textContent = 'تم التفعيل. الدروس اتفتحت على الجهاز ده.';
+    result.textContent = t('unlock.activated');
     setTimeout(render, 900);
 });
 
@@ -1996,7 +1996,7 @@ function render() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
     if (parts[0] !== 'unlock') licPending = null;
     if (parts[0] === 't' && parts[1] && fieldMeta[parts[1]] && !isLoaded(parts[1])) {
-        app.innerHTML = `<section class="head"><h1>بنجهز المسار…</h1><p class="intro">ثانية واحدة.</p></section>`;
+        app.innerHTML = `<section class="head"><h1>${esc(t('loading.track'))}</h1><p class="intro">${esc(t('common.loading'))}</p></section>`;
         loadTrack(parts[1]).then(render);
         return;
     }
@@ -2004,7 +2004,7 @@ function render() {
         const tr = trackOf(parts[1]);
         const fu = tr ? findUnit(tr, parts[3]) : null;
         if (fu && getBank(parts[1], fu.level.id) === null) {
-            app.innerHTML = `<section class="head"><h1>بنجهز الامتحان…</h1><p class="intro">ثانية واحدة.</p></section>`;
+            app.innerHTML = `<section class="head"><h1>${esc(t('loading.exam'))}</h1><p class="intro">${esc(t('common.loading'))}</p></section>`;
             loadBank(parts[1], fu.level.id).then(render);
             return;
         }
@@ -2087,7 +2087,7 @@ function render() {
     if (parts[0] === 'verify') initVerify();
     if (parts[0] === 'cert') initCert();
     if (parts[0] === 'account') initAccount();
-    document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
+    document.title = (app.querySelector('h1') || {}).textContent || t('app.title');
 }
 
 window.addEventListener('hashchange', render);
