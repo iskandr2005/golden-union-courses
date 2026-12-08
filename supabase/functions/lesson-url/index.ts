@@ -5,6 +5,9 @@ const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken
 const BUCKET = 'course-media';
 const SIGNED_SECONDS = 600;
 const ORIGIN = 'https://iskandr2005.github.io';
+// مفتاح الويب العام للتطبيق: بيتستخدم لقراءة ملف المستخدم بقواعد Firestore نفسها،
+// بتوكن المستخدم نفسه. مفيش مفتاح سيرفر هنا.
+const FIREBASE_API_KEY = 'AIzaSyAVuoEjaMTH_IwyTqVIMPW3h-JlB4saQp4';
 
 // مفتاح الدرس في التطبيق -> مسار الملف في البكت. اللي مش هنا بيترفض.
 const LESSONS: Record<string, string> = {
@@ -81,6 +84,18 @@ async function verifyFirebaseToken(token: string): Promise<Checked> {
   return { ok: true, claims: payload };
 }
 
+// البلد على الحساب: نفس شرط البوابة. القراءة بتتم بتوكن المستخدم، فقواعد Firestore
+// هي اللي بتحميها، ومفيش صلاحية زيادة هنا.
+async function accountCountry(uid: string, idToken: string): Promise<string | null> {
+  const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/users/${encodeURIComponent(uid)}?key=${FIREBASE_API_KEY}`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${idToken}` } });
+  if (!res.ok) return null;
+  const body = await res.json();
+  const field = body?.fields?.country;
+  const value = typeof field?.stringValue === 'string' ? field.stringValue : '';
+  return value || null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
@@ -102,6 +117,11 @@ Deno.serve(async (req) => {
   if (typeof until !== 'number') return reply(403, { error: 'no_premium', message: 'This account has no active subscription.' });
   if (until <= now) {
     return reply(403, { error: 'premium_expired', message: 'The subscription on this account has ended.', premium_until: until });
+  }
+
+  const country = await accountCountry(String(checked.claims.sub), token).catch(() => null);
+  if (!country) {
+    return reply(403, { error: 'no_country', message: 'Choose your country in the app first.' });
   }
 
   let lessonKey = '';
