@@ -1272,7 +1272,7 @@ export const level = {
             {
               "type": "code",
               "lang": "js",
-              "code": "if (!res.ok) {\n  showError(\"الخدمة مش راضية ترد، جرّب تاني\");\n  return;\n}"
+              "code": "async function load() {\n  const res = await fetch(URL);\n  if (!res.ok) {\n    showError(\"الخدمة مش راضية ترد، جرّب تاني\");\n    return;\n  }\n  const data = await res.json();\n  console.log(data);\n}"
             },
             {
               "type": "list",
@@ -1791,7 +1791,12 @@ export const level = {
             {
               "type": "code",
               "lang": "js",
-              "code": "// js/api.js\nexport async function getItems() {\n  const res = await fetch(URL);\n  return res.json();\n}\n\n// js/app.js\nimport { getItems } from \"./api.js\";"
+              "code": "// js/api.js\nexport async function getItems() {\n  const res = await fetch(URL);\n  if (!res.ok) throw new Error(\"bad status\");\n  return res.json();\n}"
+            },
+            {
+              "type": "code",
+              "lang": "js",
+              "code": "// js/app.js\nimport { getItems } from \"./api.js\";\n\nconst items = await getItems();\nconsole.log(items.length);"
             },
             {
               "type": "list",
