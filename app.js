@@ -2093,17 +2093,22 @@ async function onGateSubmit(ev) {
 }
 
 async function bootGate() {
-    try {
-        const s = await restoreSession();
-        if (s && s.user) {
-            gate.user = s.user;
-            const prof = await loadProfile(s.user.uid).catch(() => null);
-            gate.country = prof && prof.country ? prof.country : null;
-        }
-    } catch (e) { /* بدون نت: الشاشة بتفضل على التسجيل */ }
+    // البوابة بتظهر فورًا. استرجاع الجلسة بيكمل في الخلفية، عشان شبكة بطيئة
+    // أو SDK متأخر ما يسيبش الزائر قدام شاشة "ثانية واحدة" للأبد.
     gate.ready = true;
-    if (gate.user && gate.country) state.accountCountry = gate.country;
     render();
+    let s = null;
+    try { s = await restoreSession(); } catch (e) { return; }
+    if (!s || !s.user || gate.user) return;
+    gate.user = s.user;
+    const prof = await loadProfile(s.user.uid).catch(() => null);
+    gate.country = prof && prof.country ? prof.country : null;
+    if (gate.country) {
+        state.accountCountry = gate.country;
+        openApp();
+    } else {
+        renderGate();
+    }
 }
 
 function render() {
