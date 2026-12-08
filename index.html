@@ -20,20 +20,31 @@
     <span class="brand-mark" aria-hidden="true"></span>
     <span class="brand-text">
       <span class="brand-name">Golden Union</span>
-      <span class="brand-sub">أكاديمية الكورسات</span>
+      <span class="brand-sub" data-i18n="app.brandSub">أكاديمية الكورسات</span>
     </span>
   </a>
-  <a class="countrychip top" id="countryChip" href="#/country" aria-label="البلد والعملة"></a>
+  <div class="topbar-tools">
+    <a class="accountchip" id="accountChip" href="#/account" data-i18n-aria="account.aria" data-i18n="account.aria">الحساب</a>
+    <label class="langsel">
+      <select id="langSel" aria-label="اللغة" data-i18n-aria="lang.label">
+        <option value="ar">العربية</option>
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+        <option value="it">Italiano</option>
+      </select>
+    </label>
+    <a class="countrychip top" id="countryChip" href="#/country" aria-label="البلد والعملة" data-i18n-aria="header.countryAria"></a>
+  </div>
 </header>
 
 <main id="app" tabindex="-1"></main>
 
-<nav class="tabbar" aria-label="صفحات التطبيق">
-  <a href="#/" data-tab="home">الكورسات</a>
-  <a href="#/tracks" data-tab="tracks">المسارات</a>
-  <a href="#/store" data-tab="store">الكتب</a>
-  <a href="#/subscribe" data-tab="subscribe">الاشتراك</a>
-  <a href="#/developer" data-tab="developer">المطوّر</a>
+<nav class="tabbar" aria-label="صفحات التطبيق" data-i18n-aria="nav.aria">
+  <a href="#/" data-tab="home" data-i18n="tab.home">الكورسات</a>
+  <a href="#/tracks" data-tab="tracks" data-i18n="tab.tracks">المسارات</a>
+  <a href="#/store" data-tab="store" data-i18n="tab.store">الكتب</a>
+  <a href="#/subscribe" data-tab="subscribe" data-i18n="tab.subscribe">الاشتراك</a>
+  <a href="#/developer" data-tab="developer" data-i18n="tab.developer">المطوّر</a>
 </nav>
 
 <noscript><p style="padding:24px;font-family:system-ui">التطبيق محتاج JavaScript يشتغل.</p></noscript>

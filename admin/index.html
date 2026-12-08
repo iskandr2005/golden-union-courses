@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>لوحة Golden Union — المستخدمون</title>
+<style>
+  :root { --ink:#10201f; --ink2:#5b6b6a; --hair:#dfe6e5; --teal:#0e3b3a; --bg:#f6f8f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+  header { background:var(--teal); color:#fff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .who { font-size:13px; opacity:.85; direction:ltr; }
+  main { padding:18px; max-width:1100px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--hair); border-radius:14px; padding:18px; margin-bottom:16px; }
+  .card h2 { margin:0 0 12px; font-size:15px; color:var(--ink2); font-weight:600; }
+  label { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; font-size:13px; color:var(--ink2); }
+  input { padding:10px 12px; border:1px solid var(--hair); border-radius:10px; font:inherit; direction:ltr; }
+  button { padding:10px 16px; border-radius:10px; border:1px solid var(--teal); background:var(--teal); color:#fff; font:inherit; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--teal); }
+  button[disabled] { opacity:.55; cursor:default; }
+  .stats { display:flex; gap:14px; flex-wrap:wrap; }
+  .stat { flex:1 1 140px; background:#fff; border:1px solid var(--hair); border-radius:12px; padding:14px; }
+  .stat b { display:block; font-size:24px; }
+  .stat span { font-size:12px; color:var(--ink2); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:right; padding:9px 8px; border-bottom:1px solid var(--hair); white-space:nowrap; }
+  th { color:var(--ink2); font-weight:600; font-size:12px; }
+  td.mono { direction:ltr; text-align:left; font-variant-numeric: tabular-nums; }
+  .msg { padding:10px 12px; border-radius:10px; background:#eef6f5; font-size:14px; margin-bottom:12px; }
+  .msg.bad { background:#fdecec; color:#7a1d1d; }
+  .hide { display:none !important; }
+  .scroll { overflow-x:auto; }
+  footer { text-align:center; font-size:12px; color:var(--ink2); padding:10px 0 26px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>لوحة Golden Union — المستخدمون</h1>
+  <span class="who" id="who"></span>
+</header>
+<main>
+  <div class="msg bad hide" id="msg"></div>
+
+  <section class="card" id="loginCard">
+    <h2>دخول المالك</h2>
+    <form id="loginForm">
+      <label>البريد الإلكتروني <input type="email" name="email" required autocomplete="email"></label>
+      <label>كلمة السر <input type="password" name="password" required autocomplete="current-password"></label>
+      <button type="submit" id="loginBtn">دخول</button>
+    </form>
+  </section>
+
+  <section id="dash" class="hide">
+    <div class="stats" style="margin-bottom:16px">
+      <div class="stat"><b id="nUsers">0</b><span>حساب مسجّل</span></div>
+      <div class="stat"><b id="nActive">0</b><span>فاتحين آخر ٧ أيام</span></div>
+      <div class="stat"><b id="nLessons">0</b><span>درس خلصوه (كلهم)</span></div>
+      <div class="stat"><b id="nExams">0</b><span>امتحان اتعدّى</span></div>
+    </div>
+    <section class="card">
+      <h2>الحسابات</h2>
+      <div class="actions" style="display:flex; gap:8px; margin-bottom:12px">
+        <button class="ghost" id="reloadBtn">تحديث</button>
+        <button class="ghost" id="csvBtn">تنزيل CSV</button>
+        <button class="ghost" id="outBtn">خروج</button>
+      </div>
+      <div class="scroll">
+        <table id="tbl">
+          <thead><tr>
+            <th>البريد</th><th>الاسم</th><th>المجال</th><th>دروس</th><th>امتحانات</th><th>اتسجّل</th><th>آخر فتح</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+</main>
+<footer>الصفحة دي بره التطبيق، والدخول ليها بحساب المالك بس. البيانات بتتقري من قاعدة المشروع بقواعد الأمان.</footer>
+<script type="module" src="./admin.js"></script>
+</body>
+</html>

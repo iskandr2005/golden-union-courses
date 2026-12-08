@@ -9,6 +9,8 @@ import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadB
 import { videoOf, isLive } from './videos.js';
 import { verifyCode, codeLabel, normCode } from './certs.js';
 import { checkLicense, normKey } from './license.js';
+import { applyLang, setLang, lang, t } from './i18n.js';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync } from './auth.js';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -869,6 +871,162 @@ function developerPage() {
       <a class="btn" href="#/subscribe">الاشتراك والتواصل</a>
     </div>
   </section>`;
+}
+
+// ---------- الحساب ----------
+// التطبيق شغال من غير حساب. الشاشة دي اختيارية بالكامل: بتخلي التقدم يتبع المتعلم.
+const acct = { ready: false, user: null, mode: 'signup', msg: '', bad: false, busy: false };
+
+function acctMsg() {
+    if (!acct.msg) return '';
+    return `<p class="acctmsg${acct.bad ? ' bad' : ''}" role="status">${esc(acct.msg)}</p>`;
+}
+
+function accountFormHtml() {
+    const isUp = acct.mode === 'signup';
+    return `
+  <section class="head">
+    <h1>${esc(t('account.title'))}</h1>
+    <p class="intro">${esc(t('account.lead'))}</p>
+  </section>
+  <section class="block acct">
+    <div class="accttabs" role="tablist">
+      <button type="button" class="accttab${isUp ? ' on' : ''}" id="acctTabUp" role="tab" aria-selected="${isUp}">${esc(t('account.signup'))}</button>
+      <button type="button" class="accttab${isUp ? '' : ' on'}" id="acctTabIn" role="tab" aria-selected="${!isUp}">${esc(t('account.signin'))}</button>
+    </div>
+    ${acctMsg()}
+    <form id="acctForm" class="acctform" novalidate>
+      ${isUp ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
+      <label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
+      <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>
+      <div class="actions">
+        <button class="btn primary" type="submit" id="acctGo"${acct.busy ? ' disabled' : ''}>${esc(isUp ? t('account.doSignup') : t('account.doSignin'))}</button>
+        ${isUp ? '' : `<button class="btn" type="button" id="acctForgot">${esc(t('account.forgot'))}</button>`}
+      </div>
+    </form>
+  </section>`;
+}
+
+function accountSignedHtml(u) {
+    const local = localProgress();
+    const sum = progressSummary(local);
+    const pending = pendingSync();
+    return `
+  <section class="head">
+    <h1>${esc(t('account.title'))}</h1>
+    <p class="fact">${esc(t('account.signedInAs'))} <bdi>${esc(u.email || '')}</bdi></p>
+    <p class="intro">${u.emailVerified ? esc(t('account.verified')) : esc(t('account.notVerified'))}</p>
+  </section>
+  <section class="block acct">
+    ${acctMsg()}
+    <h2>${esc(t('account.progress'))}</h2>
+    <dl class="facts">
+      <div><dt>${esc(t('account.lessons'))}</dt><dd>${sum.lessons}</dd></div>
+      <div><dt>${esc(t('account.exams'))}</dt><dd>${sum.exams}</dd></div>
+    </dl>
+    <p class="para">${esc(pending ? t('account.pending') : t('account.synced'))}</p>
+    <div class="actions">
+      <button class="btn primary" type="button" id="acctSync"${acct.busy ? ' disabled' : ''}>${esc(t('account.sync'))}</button>
+      ${u.emailVerified ? '' : `<button class="btn" type="button" id="acctResend">${esc(t('account.resend'))}</button>`}
+      <button class="btn" type="button" id="acctOut">${esc(t('account.signout'))}</button>
+    </div>
+  </section>`;
+}
+
+function accountPage() {
+    if (!acct.ready) {
+        return `<section class="head"><h1>${esc(t('account.title'))}</h1><p class="intro">${esc(t('common.loading'))}</p></section>`;
+    }
+    return acct.user ? accountSignedHtml(acct.user) : accountFormHtml();
+}
+
+function acctSet(msg, bad) {
+    acct.msg = msg || '';
+    acct.bad = !!bad;
+}
+
+async function initAccount() {
+    // الشاشة بتظهر فورًا بالنموذج، واسترجاع الجلسة بيحصل في الخلفية.
+    // مفيش أي رسالة خطأ على أول زيارة: مفيش حساب ده وضع عادي مش عطل.
+    if (!acct.ready) {
+        acct.ready = true;
+        render();
+        restoreSession().then((r) => {
+            if (r && r.user) {
+                acct.user = r.user;
+                if (r.sync && !r.sync.ok && r.sync.reason === 'offline') acctSet(t('account.offline'), true);
+                render();
+            }
+        }).catch(() => { /* مفيش جلسة محفوظة أو مفيش نت */ });
+        return;
+    }
+    const form = document.getElementById('acctForm');
+    const tabUp = document.getElementById('acctTabUp');
+    const tabIn = document.getElementById('acctTabIn');
+    if (tabUp) tabUp.addEventListener('click', () => { acct.mode = 'signup'; acctSet(''); render(); });
+    if (tabIn) tabIn.addEventListener('click', () => { acct.mode = 'signin'; acctSet(''); render(); });
+    if (form) {
+        form.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            if (acct.busy) return;
+            const data = new FormData(form);
+            const email = String(data.get('email') || '').trim();
+            const password = String(data.get('password') || '');
+            const name = String(data.get('name') || '').trim();
+            if (!email || !password) { acctSet(t('auth.missing'), true); render(); return; }
+            acct.busy = true;
+            acctSet(t('common.loading'));
+            render();
+            const res = acct.mode === 'signup' ? await signUp(email, password, name) : await signIn(email, password);
+            acct.busy = false;
+            if (!res.ok) { acctSet(t(res.key), true); render(); return; }
+            acct.user = currentUser();
+            const sync = res.sync || {};
+            if (sync.ok) acctSet(acct.mode === 'signup' ? t('account.welcome') : t('account.synced'));
+            else acctSet(t('account.offline'), true);
+            acct.mode = 'signup';
+            render();
+        });
+    }
+    const forgot = document.getElementById('acctForgot');
+    if (forgot) {
+        forgot.addEventListener('click', async () => {
+            const input = document.querySelector('#acctForm input[name="email"]');
+            const email = input ? String(input.value || '').trim() : '';
+            if (!email) { acctSet(t('auth.missing'), true); render(); return; }
+            const r = await resetPassword(email);
+            acctSet(r.ok ? t('account.sentReset') : t(r.key), !r.ok);
+            render();
+        });
+    }
+    const syncBtn = document.getElementById('acctSync');
+    if (syncBtn) {
+        syncBtn.addEventListener('click', async () => {
+            if (acct.busy) return;
+            acct.busy = true; acctSet(t('common.loading')); render();
+            const r = await syncProgress();
+            acct.busy = false;
+            acctSet(r.ok ? t('account.synced') : t('account.offline'), !r.ok);
+            render();
+        });
+    }
+    const resend = document.getElementById('acctResend');
+    if (resend) {
+        resend.addEventListener('click', async () => {
+            const r = await resendVerify();
+            acctSet(r.ok ? t('account.sentVerify') : t(r.key), !r.ok);
+            render();
+        });
+    }
+    const out = document.getElementById('acctOut');
+    if (out) {
+        out.addEventListener('click', async () => {
+            await signOutUser();
+            acct.user = null;
+            acctSet('');
+            render();
+        });
+    }
 }
 
 function seriesPage(id) {
@@ -1780,6 +1938,8 @@ function render() {
     let tab = 'home';
     if (parts.length === 0) {
         html = home();
+    } else if (parts[0] === 'account') {
+        html = accountPage();
     } else if (parts[0] === 'developer') {
         html = developerPage(); tab = 'developer';
     } else if (parts[0] === 'unlock') {
@@ -1842,12 +2002,23 @@ function render() {
     if (parts[0] === 't' && parts[2] === 'u' && parts[4] === 'l') initEpisode();
     if (parts[0] === 'verify') initVerify();
     if (parts[0] === 'cert') initCert();
+    if (parts[0] === 'account') initAccount();
     document.title = (app.querySelector('h1') || {}).textContent || 'كورسات Golden Union';
 }
 
 window.addEventListener('hashchange', render);
+applyLang();
 render();
 initLicense();
+
+const langSel = document.getElementById('langSel');
+if (langSel) {
+    langSel.addEventListener('change', () => {
+        setLang(langSel.value);
+        applyLang();
+        render();
+    });
+}
 
 if ('serviceWorker' in navigator) {
     // لما نسخة جديدة تاخد التحكم، الصفحة بتعمل تحديث واحد عشان المستخدم يشوف أحدث نسخة.

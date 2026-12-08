@@ -1,4 +1,4 @@
-const CACHE = 'gu-courses-v20';
+const CACHE = 'gu-courses-v22';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,9 @@ const ASSETS = [
   './tracks.js',
   './certs.js',
   './license.js',
+  './i18n.js',
+  './auth.js',
+  './firebase-config.js',
   './premium/index.js',
 
   './content/index.js',

@@ -1,0 +1,243 @@
+// ---------- الحساب ----------
+// التطبيق شغال من غير حساب خالص. التقدم بيتحفظ على الجهاز أول، والحساب وظيفته
+// إن التقدم يتبع المتعلم على أي جهاز تاني. عشان كده Firebase مش بيتحمّل غير لما
+// حد يفتح شاشة الحساب - يعني فتح التطبيق أوفلاين مش محتاج نت.
+
+import { firebaseConfig } from './firebase-config.js';
+import { lang } from './i18n.js';
+
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
+const PROG_PREFIX = 'gu.prog.';
+const PENDING_KEY = 'gu.sync.pending';
+
+let loading = null;
+let mods = null;
+let appRef = null;
+let authRef = null;
+let dbRef = null;
+
+export const user = () => (authRef ? authRef.currentUser : null);
+export const isLoaded = () => !!authRef;
+
+// بيحمّل SDK مرة واحدة، وبس لما نحتاجه.
+export function initAuth() {
+    if (loading) return loading;
+    loading = (async () => {
+        const [appMod, authMod, dbMod] = await Promise.all([
+            import(`${SDK}firebase-app.js`),
+            import(`${SDK}firebase-auth.js`),
+            import(`${SDK}firebase-firestore.js`)
+        ]);
+        appRef = appMod.getApp ? appMod.getApp() : null;
+        if (!appRef) appRef = appMod.initializeApp(firebaseConfig);
+        authRef = authMod.getAuth(appRef);
+        dbRef = dbMod.getFirestore(appRef);
+        try { await authMod.setPersistence(authRef, authMod.browserLocalPersistence); } catch (e) { /* الوضع الخاص */ }
+        mods = { appMod, authMod, dbMod };
+        return mods;
+    })();
+    return loading;
+}
+
+// ---------- التقدم المحلي ----------
+export function localProgress() {
+    const out = {};
+    try {
+        for (let i = 0; i < localStorage.length; i += 1) {
+            const key = localStorage.key(i);
+            if (!key || key.indexOf(PROG_PREFIX) !== 0) continue;
+            const field = key.slice(PROG_PREFIX.length);
+            try { out[field] = JSON.parse(localStorage.getItem(key)) || { lessons: {}, exams: {} }; } catch (e) { /* سطر تالف */ }
+        }
+    } catch (e) { /* التخزين مقفول */ }
+    return out;
+}
+
+export function applyProgress(map) {
+    try {
+        Object.keys(map || {}).forEach((field) => {
+            localStorage.setItem(`${PROG_PREFIX}${field}`, JSON.stringify(map[field]));
+        });
+    } catch (e) { /* التخزين مقفول */ }
+}
+
+// الدمج: الدروس اللي خلصت بتتجمع (مفيش حاجة بتتمسح)، والامتحان بياخد أعلى نتيجة،
+// والمحاولات بتتجمع من غير تكرار. التاريخ الأقدم للدرس بيفضل، لأنه تاريخ التعلم الحقيقي.
+export function mergeProgress(a, b) {
+    const out = {};
+    const fields = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+    fields.forEach((field) => {
+        const A = (a || {})[field] || {};
+        const B = (b || {})[field] || {};
+        const lessons = Object.assign({}, A.lessons || {});
+        Object.keys(B.lessons || {}).forEach((k) => {
+            const cur = lessons[k];
+            const next = B.lessons[k];
+            if (cur === undefined || cur === null) lessons[k] = next;
+            else lessons[k] = Math.min(Number(cur) || 0, Number(next) || 0);
+        });
+        const exams = {};
+        const units = new Set([...Object.keys(A.exams || {}), ...Object.keys(B.exams || {})]);
+        units.forEach((unitId) => {
+            const x = (A.exams || {})[unitId] || { best: 0, attempts: [] };
+            const y = (B.exams || {})[unitId] || { best: 0, attempts: [] };
+            const attempts = (x.attempts || []).slice();
+            (y.attempts || []).forEach((at) => {
+                if (!attempts.some((z) => z && z.at === at.at && z.score === at.score)) attempts.push(at);
+            });
+            attempts.sort((p, q) => String((p && p.at) || '').localeCompare(String((q && q.at) || '')));
+            exams[unitId] = { best: Math.max(Number(x.best) || 0, Number(y.best) || 0), attempts };
+        });
+        out[field] = { lessons, exams };
+    });
+    return out;
+}
+
+export function progressSummary(map) {
+    let lessons = 0;
+    let exams = 0;
+    Object.keys(map || {}).forEach((field) => {
+        lessons += Object.keys((map[field] || {}).lessons || {}).length;
+        exams += Object.keys((map[field] || {}).exams || {}).length;
+    });
+    return { lessons, exams };
+}
+
+export const pendingSync = () => {
+    try { return localStorage.getItem(PENDING_KEY) === '1'; } catch (e) { return false; }
+};
+function setPending(on) {
+    try {
+        if (on) localStorage.setItem(PENDING_KEY, '1');
+        else localStorage.removeItem(PENDING_KEY);
+    } catch (e) { /* ignore */ }
+}
+
+// ---------- المزامنة ----------
+// بتقرا النسخة اللي على السيرفر، بتدمجها مع المحلية، وبترفع الناتج.
+// لو النت واقف: التقدم بيفضل محلي والعلامة بتفضل إن فيه حاجة مستنية تطلع.
+export async function syncProgress() {
+    const { dbMod } = await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return { ok: false, reason: 'signed-out' };
+    const ref = dbMod.doc(dbRef, 'users', u.uid);
+    const local = localProgress();
+    let remote = {};
+    let existed = false;
+    try {
+        const snap = await dbMod.getDoc(ref);
+        if (snap.exists()) {
+            existed = true;
+            remote = (snap.data() || {}).progress || {};
+        }
+    } catch (e) {
+        setPending(true);
+        return { ok: false, reason: 'offline' };
+    }
+    const merged = mergeProgress(local, remote);
+    applyProgress(merged);
+    const now = new Date().toISOString();
+    const payload = {
+        email: u.email || '',
+        name: u.displayName || '',
+        lang: lang(),
+        lastSeenAt: now,
+        createdAt: existed ? ((remote && remote.createdAt) || now) : now,
+        progress: merged
+    };
+    // لو الملف فيه تاريخ إنشاء من السيرفر بنجيبه من الدوك نفسه
+    if (existed) {
+        try {
+            const snap = await dbMod.getDoc(ref);
+            const data = (snap.exists() && snap.data()) || {};
+            if (data.createdAt) payload.createdAt = data.createdAt;
+            if (data.name) payload.name = data.name || payload.name;
+        } catch (e) { /* اختياري */ }
+    }
+    try {
+        await dbMod.setDoc(ref, payload, { merge: true });
+        setPending(false);
+        return { ok: true, merged, existed };
+    } catch (e) {
+        setPending(true);
+        return { ok: false, reason: 'write-failed', message: String((e && e.code) || e) };
+    }
+}
+
+// ---------- الدخول والتسجيل ----------
+function friendly(e) {
+    const code = String((e && (e.code || e.message)) || '');
+    if (code.indexOf('email-already-in-use') >= 0) return 'auth.emailInUse';
+    if (code.indexOf('invalid-email') >= 0) return 'auth.invalidEmail';
+    if (code.indexOf('weak-password') >= 0) return 'auth.weakPassword';
+    if (code.indexOf('wrong-password') >= 0 || code.indexOf('invalid-credential') >= 0) return 'auth.wrongPassword';
+    if (code.indexOf('user-not-found') >= 0) return 'auth.noUser';
+    if (code.indexOf('too-many-requests') >= 0) return 'auth.tooMany';
+    if (code.indexOf('network') >= 0 || code.indexOf('unavailable') >= 0) return 'auth.offline';
+    if (code.indexOf('missing-email') >= 0 || code.indexOf('missing-password') >= 0) return 'auth.missing';
+    return 'auth.generic';
+}
+
+export async function signUp(email, password, name) {
+    const { authMod } = await initAuth();
+    try {
+        const cred = await authMod.createUserWithEmailAndPassword(authRef, email, password);
+        if (name) { try { await authMod.updateProfile(cred.user, { displayName: name }); } catch (e) { /* اختياري */ } }
+        const sync = await syncProgress();
+        try { await authMod.sendEmailVerification(cred.user); } catch (e) { /* الإيميل مش شرط للدخول */ }
+        return { ok: true, sync };
+    } catch (e) {
+        return { ok: false, key: friendly(e) };
+    }
+}
+
+export async function signIn(email, password) {
+    const { authMod } = await initAuth();
+    try {
+        await authMod.signInWithEmailAndPassword(authRef, email, password);
+        const sync = await syncProgress();
+        return { ok: true, sync };
+    } catch (e) {
+        return { ok: false, key: friendly(e) };
+    }
+}
+
+export async function signOutUser() {
+    const { authMod } = await initAuth();
+    await authMod.signOut(authRef);
+    return { ok: true };
+}
+
+export async function resetPassword(email) {
+    const { authMod } = await initAuth();
+    try {
+        await authMod.sendPasswordResetEmail(authRef, email);
+        return { ok: true };
+    } catch (e) {
+        return { ok: false, key: friendly(e) };
+    }
+}
+
+export async function resendVerify() {
+    const { authMod } = await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return { ok: false, key: 'auth.generic' };
+    try {
+        await authMod.sendEmailVerification(u);
+        return { ok: true };
+    } catch (e) {
+        return { ok: false, key: friendly(e) };
+    }
+}
+
+// بيسترجع الجلسة اللي على الجهاز (لو فيه)، وبيزامن لو النت متاح.
+export async function restoreSession() {
+    await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return null;
+    const sync = await syncProgress();
+    return { user: u, sync };
+}
+
+// قيم للاختبار المحلي فقط (مش بتتنادى من التطبيق).
+export const _internals = { mergeProgress };

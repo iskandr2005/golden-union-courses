@@ -719,3 +719,32 @@ div.chap { cursor: default; }
 .codeform input { flex: 1 1 auto; min-width: 0; }
 .codeform button[disabled] { opacity: .6; }
 .codeform button { flex: 0 0 auto; white-space: nowrap; min-width: 84px; }
+.topbar-tools { display: flex; align-items: center; gap: 8px; }
+.langsel select {
+  font: inherit; font-size: 12.5px; padding: 6px 8px; border-radius: 10px;
+  border: 1px solid var(--hair); background: #fff; color: var(--ink); cursor: pointer;
+  max-width: 110px;
+}
+
+/* ---------- الحساب ---------- */
+.accountchip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border: 1px solid var(--hair); border-radius: 999px;
+  font-size: 13px; color: var(--ink2); text-decoration: none; white-space: nowrap;
+}
+.accountchip:hover { border-color: var(--teal); color: var(--ink); }
+.acct { max-width: 520px; }
+.accttabs { display: flex; gap: 8px; margin: 0 0 14px; }
+.accttab {
+  flex: 1 1 0; padding: 9px 12px; border: 1px solid var(--hair); border-radius: 10px;
+  background: #fff; font: inherit; font-size: 14px; color: var(--ink2); cursor: pointer;
+}
+.accttab.on { border-color: var(--teal); color: var(--ink); background: #eef6f5; font-weight: 600; }
+.acctform { display: flex; flex-direction: column; gap: 4px; }
+.acctform .actions { margin-top: 8px; }
+.acctmsg {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+  background: #eef6f5; color: var(--ink); font-size: 14px; line-height: 1.6;
+}
+.acctmsg.bad { background: #fdecec; color: #7a1d1d; }
+.acct .facts { margin: 8px 0 12px; }
