@@ -1051,7 +1051,7 @@ function unitPage(field, unitId) {
     ${unit.lessons.length ? `<ul class="lessonlist">
       ${unit.lessons.map((l, i) => {
         const done = lessonDone(field, unit.id, l.id);
-        const bits = [l.minutes ? `${l.minutes} دقيقة` : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? 'فيديو' : ''].filter(Boolean).join(' · ');
+        const bits = [l.video && l.minutes ? `${l.minutes} دقيقة` : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? 'فيديو' : ''].filter(Boolean).join(' · ');
         return `<li><a class="lessonrow${done ? ' done' : ''}" href="#/t/${field}/u/${unit.id}/l/${l.id}">
           <span class="lnum">${done ? '✓' : i + 1}</span>
           <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${esc(bits)}</span></span>
@@ -1095,11 +1095,12 @@ function trackLessonPage(field, unitId, lessonId) {
     const prev = unit.lessons[idx - 1];
     const next = unit.lessons[idx + 1];
     const chapters = lesson.chapters || [];
-    const playable = !!(open && lesson.video);
+    const hasVideo = !!lesson.video;
+    const playable = !!(open && hasVideo);
     return `
   <section class="head">
     <h1>${esc(lesson.title)}</h1>
-    <p class="fact">${esc(level.name)} · درس ${idx + 1} من ${unit.lessons.length}${lesson.minutes ? ` · ${lesson.minutes} دقيقة` : ''}</p>
+    <p class="fact">${esc(level.name)} · درس ${idx + 1} من ${unit.lessons.length}${hasVideo && lesson.minutes ? ` · ${lesson.minutes} دقيقة` : ''}</p>
     ${lesson.summary ? `<p class="intro">${esc(lesson.summary)}</p>` : ''}
   </section>
   ${!open ? `<div class="player-state locked"><p class="ps-title">الدرس ده بيفتح بالاشتراك</p><p>الهيكل والأهداف والشباتر بتشوفهم من غير اشتراك.</p><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a></div></div>` : ''}
@@ -1109,11 +1110,11 @@ function trackLessonPage(field, unitId, lessonId) {
   ${(lesson.goals && lesson.goals.length) ? `<section class="block"><h2>هتتعلم إيه</h2><ul class="bullets">${lesson.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
   ${chapters.length ? `<section class="block">
     <h2>شباتر الدرس</h2>
-    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : 'التوقيتات دي هي اللي في الفيديو.'}</p>
+    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : hasVideo ? 'التوقيتات دي هي اللي في الفيديو.' : 'عناوين الشباتر بس. التوقيتات بتظهر مع الفيديو نفسه، مش قبل كده.'}</p>
     <ol class="chapters">
       ${chapters.map((c) => `<li>${playable
         ? `<button class="chap" type="button" data-seek="${secOf(c.t)}"><span class="ct">${esc(c.t)}</span><span class="cl">${esc(c.title)}</span></button>`
-        : `<div class="chap"><span class="ct">${esc(c.t)}</span><span class="cl">${esc(c.title)}</span></div>`}</li>`).join('')}
+        : `<div class="chap">${hasVideo ? `<span class="ct">${esc(c.t)}</span>` : ''}<span class="cl">${esc(c.title)}</span></div>`}</li>`).join('')}
     </ol>
   </section>` : ''}
   ${(lesson.blocks && lesson.blocks.length) ? `<section class="block"><h2>الشرح</h2>${lesson.blocks.map(blockHtml).join('')}</section>` : ''}
