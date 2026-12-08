@@ -1361,8 +1361,8 @@ function trackPage(field) {
 }
 
 function unitPage(field, unitId) {
-    const t = trackOf(field);
-    const found = t ? findUnit(t, unitId) : null;
+    const tr = trackOf(field);
+    const found = tr ? findUnit(tr, unitId) : null;
     if (!found) return notFound();
     const { level, unit } = found;
     const open = fieldOpen(field);
@@ -1373,34 +1373,34 @@ function unitPage(field, unitId) {
     return `
   <section class="head">
     <h1>${esc(unit.title)}</h1>
-    <p class="fact">${esc(level.name)} · ${unit.lessons.length ? count(unit.lessons.length, LESSON_WORD) : 'امتحان المستوى'}${questions ? ` · ${count(questions, QUESTION_WORD)}` : ''}</p>
+    <p class="fact">${esc(level.name)} · ${unit.lessons.length ? count(unit.lessons.length, LESSON_WORD) : esc(t('track.levelExam'))}${questions ? ` · ${count(questions, QUESTION_WORD)}` : ''}</p>
     ${unit.summary ? `<p class="intro">${esc(unit.summary)}</p>` : ''}
   </section>
   <section class="block">
-    <h2>${unit.lessons.length ? 'دروس الوحدة' : 'الوحدة دي امتحان'}</h2>
+    <h2>${unit.lessons.length ? esc(t('unit.lessonsTitle')) : esc(t('unit.examOnlyTitle'))}</h2>
     ${unit.lessons.length ? `<ul class="lessonlist">
       ${unit.lessons.map((l, i) => {
         const done = lessonDone(field, unit.id, l.id);
-        const bits = [l.video && l.minutes ? `${l.minutes} دقيقة` : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? 'فيديو' : ''].filter(Boolean).join(' · ');
+        const bits = [l.video && l.minutes ? t('dur.m', { m: l.minutes }) : '', l.chapters && l.chapters.length ? count(l.chapters.length, CHAP_WORD) : '', l.video ? t('unit.video') : ''].filter(Boolean).join(' · ');
         return `<li><a class="lessonrow${done ? ' done' : ''}" href="#/t/${field}/u/${unit.id}/l/${l.id}">
           <span class="lnum">${done ? '✓' : i + 1}</span>
           <span class="lbody"><span class="ltitle">${esc(l.title)}</span><span class="lmeta">${esc(bits)}</span></span>
         </a></li>`;
       }).join('')}
-    </ul>` : '<p class="para">مفيش دروس في الوحدة دي: دي مراجعة المستوى كلها امتحان واحد، وعدّيه شرط لشهادة المستوى.</p>'}
-    ${open ? '' : '<p class="note">الوحدات والدروس بتفتح بالاشتراك. الهيكل والتقدّم بتشوفهم من غير اشتراك.</p>'}
+    </ul>` : `<p class="para">${esc(t('unit.noLessons'))}</p>`}
+    ${open ? '' : `<p class="note">${esc(t('unit.lockedNote'))}</p>`}
   </section>
   <section class="block">
-    <h2>امتحان الوحدة</h2>
-    ${questions ? `<p class="para">${count(questions, QUESTION_WORD)} · النجاح من ${pass}% · بيتصحح على طول وبتشوف كل سؤال وليه صح أو غلط.</p>
+    <h2>${esc(t('unit.examTitle'))}</h2>
+    ${questions ? `<p class="para">${count(questions, QUESTION_WORD)} · ${esc(t('unit.examIntro', { pass }))}</p>
     <dl class="facts">
-      <div><dt>أفضل نتيجة</dt><dd>${rec ? rec.best + '%' : '—'}</dd></div>
-      <div><dt>المحاولات</dt><dd>${rec ? rec.attempts.length : 0}</dd></div>
-      <div><dt>الحالة</dt><dd>${passed ? 'عدّيت' : 'لسه'}</dd></div>
+      <div><dt>${esc(t('unit.best'))}</dt><dd>${rec ? rec.best + '%' : '—'}</dd></div>
+      <div><dt>${esc(t('unit.attempts'))}</dt><dd>${rec ? rec.attempts.length : 0}</dd></div>
+      <div><dt>${esc(t('unit.status'))}</dt><dd>${passed ? esc(t('unit.passedWord')) : esc(t('unit.notYet'))}</dd></div>
     </dl>
-    <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? 'أعد الامتحان' : 'ابدأ الامتحان'}</a>` : '<a class="btn primary" href="#/subscribe">اشترك عشان تمتحن</a><a class="btn" href="#/unlock">عندك كود؟</a>'}</div>` : '<p class="note">أسئلة الوحدة بتتضاف مع محتواها.</p>'}
+    <div class="actions">${open ? `<a class="btn primary" href="#/t/${field}/u/${unitId}/exam">${rec ? esc(t('unit.retake')) : esc(t('unit.startExam'))}</a>` : `<a class="btn primary" href="#/subscribe">${esc(t('unit.subToExam'))}</a><a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a>`}</div>` : `<p class="note">${esc(t('unit.questionsLater'))}</p>`}
   </section>
-  <a class="back" href="#/t/${field}">المسار</a>`;
+  <a class="back" href="#/t/${field}">${esc(t('unit.backTrack'))}</a>`;
 }
 
 function blockHtml(b) {
@@ -1408,13 +1408,13 @@ function blockHtml(b) {
     if (b.type === 'text') return `<p class="para">${esc(b.text)}</p>`;
     if (b.type === 'note') return `<p class="note">${esc(b.text)}</p>`;
     if (b.type === 'list') return `<ul class="bullets">${(b.items || []).map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
-    if (b.type === 'code') return `<div class="codebox"><button class="copy" type="button" data-copy>نسخ</button><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre></div>`;
+    if (b.type === 'code') return `<div class="codebox"><button class="copy" type="button" data-copy>${esc(t('common.copy'))}</button><pre dir="ltr"><code dir="ltr">${esc(b.code)}</code></pre></div>`;
     return '';
 }
 
 function trackLessonPage(field, unitId, lessonId) {
-    const t = trackOf(field);
-    const found = t ? findUnit(t, unitId) : null;
+    const tr = trackOf(field);
+    const found = tr ? findUnit(tr, unitId) : null;
     if (!found) return notFound();
     const { level, unit } = found;
     const idx = unit.lessons.findIndex((l) => l.id === lessonId);
@@ -1430,40 +1430,40 @@ function trackLessonPage(field, unitId, lessonId) {
     return `
   <section class="head">
     <h1>${esc(lesson.title)}</h1>
-    <p class="fact">${esc(level.name)} · درس ${idx + 1} من ${unit.lessons.length}${hasVideo && lesson.minutes ? ` · ${lesson.minutes} دقيقة` : ''}</p>
+    <p class="fact">${esc(level.name)} · ${esc(t('lesson.of', { i: idx + 1, n: unit.lessons.length }))}${hasVideo && lesson.minutes ? ` · ${t('dur.m', { m: lesson.minutes })}` : ''}</p>
     ${lesson.summary ? `<p class="intro">${esc(lesson.summary)}</p>` : ''}
   </section>
-  ${!open ? `<div class="player-state locked"><p class="ps-title">الدرس ده بيفتح بالاشتراك</p><p>الهيكل والأهداف والشباتر بتشوفهم من غير اشتراك.</p><div class="actions"><a class="btn primary" href="#/subscribe">شوف الباقات</a><a class="btn" href="#/unlock">عندك كود؟</a></div></div>` : ''}
+  ${!open ? `<div class="player-state locked"><p class="ps-title">${esc(t('lesson.lockedTitle'))}</p><p>${esc(t('lesson.lockedBody'))}</p><div class="actions"><a class="btn primary" href="#/subscribe">${esc(t('common.seePlans'))}</a><a class="btn" href="#/unlock">${esc(t('common.haveCode'))}</a></div></div>` : ''}
   ${open ? (lesson.video
-        ? `<div class="player" id="player" data-video="${esc(lesson.video)}"><button class="player-poster" type="button" data-play><span class="pp-play">▶</span><span class="pp-label">شغّل الدرس</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
-        : `<div class="player-state soon"><p class="ps-title">فيديو الدرس لسه مش مرفوع</p><p>الشرح المكتوب والشباتر والتمرين تحت جاهزين، والفيديو هيشتغل هنا أول ما يترفع.</p></div>`) : ''}
-  ${(lesson.goals && lesson.goals.length) ? `<section class="block"><h2>هتتعلم إيه</h2><ul class="bullets">${lesson.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
+        ? `<div class="player" id="player" data-video="${esc(lesson.video)}"><button class="player-poster" type="button" data-play><span class="pp-play">▶</span><span class="pp-label">${esc(t('lesson.play'))}</span><span class="pp-meta">${esc(lesson.dur || '')}</span></button></div>`
+        : `<div class="player-state soon"><p class="ps-title">${esc(t('lesson.noVideoTitle'))}</p><p>${esc(t('lesson.noVideoBody'))}</p></div>`) : ''}
+  ${(lesson.goals && lesson.goals.length) ? `<section class="block"><h2>${esc(t('lesson.goals'))}</h2><ul class="bullets">${lesson.goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
   ${chapters.length ? `<section class="block">
-    <h2>شباتر الدرس</h2>
-    <p class="note">${playable ? 'دوس على أي شابتر يفتح الفيديو من التوقيت ده.' : hasVideo ? 'التوقيتات دي هي اللي في الفيديو.' : 'عناوين الشباتر بس. التوقيتات بتظهر مع الفيديو نفسه، مش قبل كده.'}</p>
+    <h2>${esc(t('lesson.chapters'))}</h2>
+    <p class="note">${playable ? esc(t('lesson.chapHintPlay')) : hasVideo ? esc(t('lesson.chapHintTimes')) : esc(t('lesson.chapHintTitles'))}</p>
     <ol class="chapters">
       ${chapters.map((c) => `<li>${playable
         ? `<button class="chap" type="button" data-seek="${secOf(c.t)}"><span class="ct">${esc(c.t)}</span><span class="cl">${esc(c.title)}</span></button>`
         : `<div class="chap">${hasVideo ? `<span class="ct">${esc(c.t)}</span>` : ''}<span class="cl">${esc(c.title)}</span></div>`}</li>`).join('')}
     </ol>
   </section>` : ''}
-  ${(lesson.blocks && lesson.blocks.length) ? `<section class="block"><h2>الشرح</h2>${lesson.blocks.map(blockHtml).join('')}</section>` : ''}
+  ${(lesson.blocks && lesson.blocks.length) ? `<section class="block"><h2>${esc(t('lesson.explanation'))}</h2>${lesson.blocks.map(blockHtml).join('')}</section>` : ''}
   ${lesson.exercise ? `<section class="block">
-    <h2>تمرين</h2>
+    <h2>${esc(t('lesson.exercise'))}</h2>
     <div class="exercise">
       <p class="para">${esc(lesson.exercise.task)}</p>
-      ${lesson.exercise.hint ? `<p class="note">تلميح: ${esc(lesson.exercise.hint)}</p>` : ''}
-      ${lesson.exercise.solution ? `<details class="sol"><summary>شوف الحل</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(lesson.exercise.solution)}</code></pre></div></details>` : ''}
+      ${lesson.exercise.hint ? `<p class="note">${esc(t('lesson.hint', { h: lesson.exercise.hint }))}</p>` : ''}
+      ${lesson.exercise.solution ? `<details class="sol"><summary>${esc(t('lesson.showSolution'))}</summary><div class="codebox"><pre dir="ltr"><code dir="ltr">${esc(lesson.exercise.solution)}</code></pre></div></details>` : ''}
     </div>
   </section>` : ''}
   <section class="block">
     <div class="actions">
-      ${open ? `<button class="btn ${done ? '' : 'primary'}" type="button" data-lesson="${unit.id}:${lesson.id}" data-field="${field}">${done ? 'شيل علامة الإنجاز' : 'علّم الدرس كخلص'}</button>` : ''}
-      ${prev ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${prev.id}">الدرس السابق</a>` : ''}
-      ${next ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${next.id}">الدرس اللي بعده</a>` : `<a class="btn" href="#/t/${field}/u/${unit.id}">امتحان الوحدة</a>`}
+      ${open ? `<button class="btn ${done ? '' : 'primary'}" type="button" data-lesson="${unit.id}:${lesson.id}" data-field="${field}">${done ? esc(t('lesson.unmark')) : esc(t('lesson.mark'))}</button>` : ''}
+      ${prev ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${prev.id}">${esc(t('lesson.prev'))}</a>` : ''}
+      ${next ? `<a class="btn" href="#/t/${field}/u/${unit.id}/l/${next.id}">${esc(t('lesson.next'))}</a>` : `<a class="btn" href="#/t/${field}/u/${unit.id}">${esc(t('unit.examTitle'))}</a>`}
     </div>
   </section>
-  <a class="back" href="#/t/${field}/u/${unit.id}">الوحدة</a>`;
+  <a class="back" href="#/t/${field}/u/${unit.id}">${esc(t('lesson.backUnit'))}</a>`;
 }
 
 let examRun = null;
