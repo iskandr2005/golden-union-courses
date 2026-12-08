@@ -1999,6 +1999,15 @@ function render() {
         a.classList.toggle('active', on);
         if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
+    // علامة ظاهرة إن فيه تقدم لسه متزامنش: من غيرها المستخدم مش شايف إن فيه حاجة مستنية.
+    const acctChip = document.getElementById('accountChip');
+    if (acctChip) {
+        const pend = pendingSync();
+        acctChip.classList.toggle('pending', pend);
+        const label = pend ? `${t('account.aria')} - ${t('account.pendingShort')}` : t('account.aria');
+        acctChip.setAttribute('aria-label', label);
+        acctChip.setAttribute('title', label);
+    }
     const chip = document.getElementById('countryChip');
     if (chip) chip.innerHTML = `<span>${esc(countryLabel())}</span><span class="chip-cur">${esc(currencies[currency()].short)}</span>`;
     window.scrollTo(0, 0);

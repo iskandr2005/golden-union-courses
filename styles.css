@@ -748,3 +748,8 @@ div.chap { cursor: default; }
 }
 .acctmsg.bad { background: #fdecec; color: #7a1d1d; }
 .acct .facts { margin: 8px 0 12px; }
+
+.accountchip.pending::after {
+  content: ''; width: 8px; height: 8px; border-radius: 50%;
+  background: #c2410c; display: inline-block; margin-inline-start: 6px;
+}
