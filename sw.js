@@ -1,31 +1,31 @@
-const CACHE = 'gu-courses-20261210161254';
+const CACHE = 'gu-courses-20261210161803';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
-  './app.js?v=20261210161254',
-  './catalog.js?v=20261210161254',
-  './labs.js?v=20261210161254',
-  './store-plans.js?v=20261210161254',
-  './store-books.js?v=20261210161254',
-  './countries.js?v=20261210161254',
-  './series.js?v=20261210161254',
-  './videos.js?v=20261210161254',
-  './tracks.js?v=20261210161254',
-  './certs.js?v=20261210161254',
-  './license.js?v=20261210161254',
-  './i18n.js?v=20261210161254',
-  './auth.js?v=20261210161254',
-  './firebase-config.js?v=20261210161254',
-  './premium/index.js?v=20261210161254',
+  './app.js?v=20261210161803',
+  './catalog.js?v=20261210161803',
+  './labs.js?v=20261210161803',
+  './store-plans.js?v=20261210161803',
+  './store-books.js?v=20261210161803',
+  './countries.js?v=20261210161803',
+  './series.js?v=20261210161803',
+  './videos.js?v=20261210161803',
+  './tracks.js?v=20261210161803',
+  './certs.js?v=20261210161803',
+  './license.js?v=20261210161803',
+  './i18n.js?v=20261210161803',
+  './auth.js?v=20261210161803',
+  './firebase-config.js?v=20261210161803',
+  './premium/index.js?v=20261210161803',
 
-  './content/index.js?v=20261210161254',
-  './content/python.js?v=20261210161254',
-  './content/web.js?v=20261210161254',
-  './content/mobile.js?v=20261210161254',
-  './content/systems.js?v=20261210161254',
-  './content/games.js?v=20261210161254',
-  './content/databases.js?v=20261210161254',
+  './content/index.js?v=20261210161803',
+  './content/python.js?v=20261210161803',
+  './content/web.js?v=20261210161803',
+  './content/mobile.js?v=20261210161803',
+  './content/systems.js?v=20261210161803',
+  './content/games.js?v=20261210161803',
+  './content/databases.js?v=20261210161803',
   './certs/registry.json',
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -53,8 +53,10 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (req.mode === 'navigate') {
+    // no-store: صفحة HTML لازم تيجي من الشبكة، لأنها هي اللي شايلة ختم البناء
+    // اللي بيحدد أي نسخة من ملفات التطبيق تتحمل.
     event.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
         return res;
