@@ -18,6 +18,10 @@ const SERIES_MATCH = [
 const NUM = [/\((\d+)\)\s*$/, /الحلقة\s*(\d+)/, /-\s*(\d+)\s*$/];
 
 function matchSeries(title) {
+  // نطابق الجزء الأخير بعد آخر | الأول: العنوان بيبدأ باسم الحلقة وبينتهي باسم السلسلة،
+  // فكلمة زي "التسويقي" في اسم الحلقة ما تخطفش الحلقة من سلسلتها.
+  const tail = title.includes('|') ? title.slice(title.lastIndexOf('|') + 1) : title;
+  for (const [id, re] of SERIES_MATCH) if (re.test(tail)) return id;
   for (const [id, re] of SERIES_MATCH) if (re.test(title)) return id;
   return null;
 }

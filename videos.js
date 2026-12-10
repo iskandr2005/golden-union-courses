@@ -123,6 +123,7 @@ export const videos = {
   'writing:6': { id: 'mDNokeUqoiw', at: '2027-02-07T16:00:00Z', status: 'scheduled' }, // التحرير والمراجعة | أساسيات كتابة المحتوى (6)
   'writing:7': { id: 'QvtigbUMq18', at: '2027-02-07T19:00:00Z', status: 'scheduled' }, // الكتابة للويب والشاشات | أساسيات كتابة المحتوى (7)
   'writing:8': { id: 'RGWlCbgnVcw', at: '2027-02-08T16:00:00Z', status: 'scheduled' }, // الكتابة لمحركات البحث | أساسيات كتابة المحتوى (8)
+  'writing:9': { id: 'hVD9TpqNWtA', at: '2027-02-08T19:00:00Z', status: 'scheduled' }, // النص التسويقي | أساسيات كتابة المحتوى (9)
   'writing:10': { id: 'qLd2vk3K0l0', at: '2027-02-09T16:00:00Z', status: 'scheduled' }, // الحكاية | أساسيات كتابة المحتوى (10)
   'writing:11': { id: 'cHGwz6qUo44', at: '2027-02-09T19:00:00Z', status: 'scheduled' }, // مشروع كتابة متكامل | أساسيات كتابة المحتوى (11)
   'writing:12': { id: 'yPXNs34GtZ4', at: '2027-02-10T16:00:00Z', status: 'scheduled' }, // خطة التطور بعد الكورس | أساسيات كتابة المحتوى (12)

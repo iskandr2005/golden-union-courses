@@ -33,7 +33,7 @@ export const books = [
         id: 'netsec',
         field: 'net',
         title: 'أمن الشبكات',
-        pages: 77,
+        pages: 76,
         priceClass: 'standard',
         blurb: 'حماية الشبكة من الداخل: الجدار الناري، مراقبة الترافيك، وتقسيم الشبكة بشكل آمن.',
         tone: 'net'
@@ -51,7 +51,7 @@ export const books = [
         id: 'webdev',
         field: 'dev',
         title: 'تطوير الويب من الصفر',
-        pages: 78,
+        pages: 79,
         priceClass: 'standard',
         blurb: 'HTML و CSS و JavaScript لحد نشر موقع حقيقي على النت، بشرح عربي وأمثلة كاملة.',
         tone: 'dev'
@@ -69,7 +69,7 @@ export const books = [
         id: 'systems',
         field: 'dev',
         title: 'تطوير الأنظمة',
-        pages: 79,
+        pages: 76,
         priceClass: 'standard',
         blurb: 'بناء أنظمة بتشتغل لسنين: هيكل المشروع، قواعد البيانات، والتشغيل والصيانة.',
         tone: 'dev'
@@ -96,7 +96,7 @@ export const books = [
         id: 'editing',
         field: 'design',
         title: 'مونتاج الفيديو',
-        pages: 75,
+        pages: 76,
         priceClass: 'standard',
         blurb: 'من الملف الخام للفيديو النهائي: القص، الصوت، الألوان، والإخراج اللي يخلّي الناس تكمّل.',
         tone: 'design'
