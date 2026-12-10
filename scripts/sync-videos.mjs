@@ -87,6 +87,18 @@ export const videoOf = (sid, n) => videos[\`\${sid}:\${n}\`] || null;
 export const isLive = (v, now = Date.now()) => !!v && (!v.at || Date.parse(v.at) <= now);
 `;
 
-writeFileSync(new URL('../videos.js', import.meta.url), body);
+// حارس ضد الفقدان الصامت: لو الـ snapshot رجّع حلقات أقل من اللي عندنا، بنقف.
+// ده بيحصل لو الأداة اللي بتولّد uploaded.json بقت بتقرا القناة من غير صلاحية المالك،
+// فالفيديوهات غير المدرجة (unlisted) تختفي من الملف وتتحول كل الحلقات لـ"قريب".
+const prevPath = new URL('../videos.js', import.meta.url);
+const prevCount = (() => {
+    try { return (readFileSync(prevPath, 'utf8').match(/^\s*'[a-z]+:\d+':/gm) || []).length; } catch (e) { return 0; }
+})();
+if (prevCount && keys.length < prevCount && !process.argv.includes('--force')) {
+    console.error(`رفضت الكتابة: ${keys.length} حلقة في الـ snapshot مقابل ${prevCount} عندنا في videos.js.`);
+    console.error('لو ده مقصود (حذف حلقات فعلًا) شغّل الأمر تاني بـ --force.');
+    process.exit(1);
+}
+writeFileSync(prevPath, body);
 console.log(`wrote videos.js: ${keys.length} episodes mapped, ${skipped.length} skipped, ${problems.length} problems`);
 if (skipped.length) skipped.forEach((s) => console.log('  skip: ' + s));

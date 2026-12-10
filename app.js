@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js';
-import { labs, labById, renderLab, initLab } from './labs.js';
-import { lessonContent, contentReady } from './content/index.js';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js';
-import { countries, countryByCode } from './countries.js';
-import { books, bookById, booksOfField, bundle } from './store-books.js';
-import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js';
-import { videoOf, isLive } from './videos.js';
-import { verifyCode, codeLabel, normCode } from './certs.js';
-import { checkLicense, normKey } from './license.js';
-import { applyLang, setLang, lang, t, plural } from './i18n.js';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js';
+import { courses, sections, stagesOf } from './catalog.js?v=20261210161254';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261210161254';
+import { lessonContent, contentReady } from './content/index.js?v=20261210161254';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261210161254';
+import { countries, countryByCode } from './countries.js?v=20261210161254';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261210161254';
+import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261210161254';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261210161254';
+import { videoOf, isLive } from './videos.js?v=20261210161254';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261210161254';
+import { checkLicense, normKey } from './license.js?v=20261210161254';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261210161254';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261210161254';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
