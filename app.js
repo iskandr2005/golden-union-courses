@@ -582,12 +582,6 @@ function lessonPage(courseId, index) {
     const meta = `${esc(t('lesson.of', { i: index + 1, n: course.lessons.length }))}${lesson.stage ? ` · ${esc(lesson.stage)}` : ''}${content && content.minutes ? ` · ${t('dur.m', { m: content.minutes })}` : ''}${lesson.free ? esc(t('meta.free')) : open ? esc(t('meta.openSub')) : ''}`;
 
     if (!open) {
-        if (pk) {
-            return `
-  <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
-  ${premiumPlayer}
-  <a class="back" href="#/c/${course.id}">${esc(course.title)}</a>`;
-        }
         return `
   <section class="head"><h1>${esc(lesson.title)}</h1><p class="fact">${meta}</p></section>
   <div class="lockbox">
@@ -778,6 +772,7 @@ function plansPage() {
     <p class="intro">${esc(t('plans.intro'))}</p>
   </section>
   ${countryBar()}
+  <p class="note">${esc(t('plans.trackNote'))}</p>
   ${p ? `<div class="planstate">
     <p class="planstate-title">${esc(t('plans.current', { plan: planLabel(p) }))}</p>
     <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}.</p>
@@ -834,6 +829,7 @@ function checkoutPage(kind, id) {
     <div class="sumline"><span>${esc(t('checkout.country'))}</span><b>${esc(countryLabel())}</b></div>
     <div class="sumline total"><span>${esc(t('checkout.total'))}</span><b>${priceLine(item.amount)}</b></div>
   </div>
+  ${kind === 'p' ? `<p class="note">${esc(t('plans.trackNote'))}</p>` : ''}
   <section class="block">
     <h2>${esc(t('checkout.yourData'))}</h2>
     <form class="orderform" data-buyerform>
