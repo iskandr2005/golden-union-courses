@@ -980,7 +980,7 @@ function accountFormHtml() {
     ${acctMsg()}
     <form id="acctForm" class="acctform" novalidate>
       ${isUp ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
-      <label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
+      <label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr" value="${esc(gate.email || '')}"></label>
       <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>
       <div class="actions">
         <button class="btn primary" type="submit" id="acctGo"${acct.busy ? ' disabled' : ''}>${esc(isUp ? t('account.doSignup') : t('account.doSignin'))}</button>
@@ -1994,7 +1994,7 @@ app.addEventListener('submit', (e) => {
 
 // ---------- بوابة التسجيل ----------
 // مفيش أي واجهة قبل الحساب: التطبيق بيقف على شاشة التسجيل، والبلد جزء من التسجيل.
-const gate = { ready: false, user: null, country: null, mode: 'signup', err: '', busy: false, unknownProfile: false };
+const gate = { ready: false, user: null, country: null, mode: 'signup', err: '', busy: false, busyNote: '', email: '', unknownProfile: false };
 
 function countryOptions(selected) {
     const list = countries.slice().sort((a, b) => a.ar.localeCompare(b.ar, 'ar'));
@@ -2022,13 +2022,14 @@ function renderGate() {
     <div class="actions"><button class="btn primary" type="button" id="gateRetry">${esc(t('common.retry'))}</button></div>` : ''}
     <form id="gateForm" class="acctform" novalidate${gate.unknownProfile ? ' hidden' : ''}>
       ${(!needsCountry && isUp) ? `<label class="field"><span>${esc(t('account.name'))}</span><input type="text" name="name" autocomplete="name" maxlength="60"></label>` : ''}
-      ${needsCountry ? '' : `<label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr"></label>
+      ${needsCountry ? '' : `<label class="field"><span>${esc(t('account.email'))}</span><input type="email" name="email" autocomplete="email" required inputmode="email" dir="ltr" value="${esc(gate.email || '')}"></label>
       <label class="field"><span>${esc(t('account.password'))}</span><input type="password" name="password" autocomplete="${isUp ? 'new-password' : 'current-password'}" required minlength="6" dir="ltr"></label>`}
       ${(needsCountry || isUp) ? `<label class="field"><span>${esc(t('gate.country'))}</span>
         <select name="country" required>${countryOptions(gate.country || '')}</select>
         <small class="note">${esc(t('gate.countryHint'))}</small>
       </label>` : ''}
       <div class="actions"><button class="btn primary" type="submit"${gate.busy ? ' disabled' : ''}>${esc(needsCountry ? t('gate.save') : (isUp ? t('account.doSignup') : t('account.doSignin')))}</button></div>
+      <p class="acctmsg" id="gateBusy" role="status" aria-live="polite"${gate.busy ? '' : ' hidden'}>${esc(gate.busyNote || t('auth.working'))}</p>
     </form>
   </section>`;
     const form = document.getElementById('gateForm');
@@ -2063,41 +2064,51 @@ async function onGateSubmit(ev) {
     const country = (form.country && form.country.value) || '';
     const needsCountry = !!(gate.user && !gate.country) || gate.mode === 'signup';
     if (needsCountry && !country) { gate.err = t('gate.needCountry'); renderGate(); return; }
-    gate.busy = true; gate.err = ''; renderGate();
+    const typedEmail = ((form.email && form.email.value) || '').trim();
+    if (typedEmail) gate.email = typedEmail;
+    gate.busy = true; gate.err = ''; gate.busyNote = ''; renderGate();
+    // الشكل بيفضل شغال بس السيرفر بيمطّل: بعد ٦ ثواني نقول للمستخدم إننا لسه بنحاول
+    // بدل ما يفضل قاعد على زرار مقفول من غير أي كلام.
+    const slowTimer = setTimeout(() => {
+        if (!gate.busy) return;
+        gate.busyNote = t('auth.slow');
+        const el = document.getElementById('gateBusy');
+        if (el) { el.textContent = gate.busyNote; el.hidden = false; }
+    }, 6000);
     try {
         if (gate.user && !gate.country) {
             await withTimeout(saveCountry(gate.user.uid, country), 15000);
             gate.country = country;
             state.accountCountry = country;
             try { await syncProgress(); } catch (e) { /* المزامنة هتحصل في أول زيارة تانية */ }
-            gate.busy = false;
+            gate.busy = false; clearTimeout(slowTimer); gate.busyNote = '';
             openApp();
             return;
         }
         const email = ((form.email && form.email.value) || '').trim();
         const password = (form.password && form.password.value) || '';
         const name = ((form.name && form.name.value) || '').trim();
-        if (!email || !password) { gate.busy = false; gate.err = t('auth.missing'); renderGate(); return; }
+        if (!email || !password) { gate.busy = false; clearTimeout(slowTimer); gate.busyNote = ''; gate.err = t('auth.missing'); renderGate(); return; }
         const res = gate.mode === 'signup'
             ? await withTimeout(signUp(email, password, name, country), 25000)
             : await withTimeout(signIn(email, password), 25000);
-        if (!res.ok) { gate.busy = false; gate.err = t(res.key); renderGate(); return; }
+        if (!res.ok) { gate.busy = false; clearTimeout(slowTimer); gate.busyNote = ''; gate.err = t(res.key); renderGate(); return; }
         gate.user = currentUser();
         if (gate.mode === 'signup') {
             await withTimeout(saveCountry(gate.user.uid, country), 15000);
             gate.country = country;
         } else {
             const prof = await withTimeout(readProfile(gate.user.uid), 20000);
-            if (!prof) { gate.busy = false; gate.err = t('auth.generic'); renderGate(); return; }
+            if (!prof) { gate.busy = false; clearTimeout(slowTimer); gate.busyNote = ''; gate.err = t('auth.generic'); renderGate(); return; }
             gate.country = prof.country || null;
         }
-        gate.busy = false;
+        gate.busy = false; clearTimeout(slowTimer); gate.busyNote = '';
         if (!gate.country) { renderGate(); return; }
         state.accountCountry = gate.country;
         try { state.claims = await withTimeout(accountClaims(), 15000); } catch (e) { state.claims = null; }
         openApp();
     } catch (e) {
-        gate.busy = false;
+        gate.busy = false; clearTimeout(slowTimer); gate.busyNote = '';
         gate.err = isTimeout(e) ? t('auth.timeout') : t('auth.generic');
         renderGate();
     }
