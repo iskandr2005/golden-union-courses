@@ -227,6 +227,14 @@ a:focus-visible, .btn:focus-visible, .lesson:focus-visible {
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* عناوين المحتوى عربية في كل اللغات: الاتجاه الطبيعي لكل سطر يتبع أول حرف قوي فيه،
+   فالعنوان العربي يترتب من اليمين جوه تصميم إنجليزي من غير ما ينقلب أو يتقطع. */
+.card-title, .card-blurb, .course-title, .course-summary, .book-title, .lab-entry strong,
+.ep-title, .chap .cl, .series-name, .tier-mini b, .certname, .certtrack,
+.head h1, .head .intro, .head .fact {
+  unicode-bidi: plaintext;
+}
+
 .stage { margin-top: 14px; }
 .stage:first-of-type { margin-top: 0; }
 .stage-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink2); }

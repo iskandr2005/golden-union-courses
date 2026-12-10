@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261210161803';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261210161803';
-import { lessonContent, contentReady } from './content/index.js?v=20261210161803';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261210161803';
-import { countries, countryByCode } from './countries.js?v=20261210161803';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261210161803';
-import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261210161803';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261210161803';
-import { videoOf, isLive } from './videos.js?v=20261210161803';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261210161803';
-import { checkLicense, normKey } from './license.js?v=20261210161803';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261210161803';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261210161803';
+import { courses, sections, stagesOf } from './catalog.js?v=20261210162011';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261210162011';
+import { lessonContent, contentReady } from './content/index.js?v=20261210162011';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261210162011';
+import { countries, countryByCode } from './countries.js?v=20261210162011';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261210162011';
+import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261210162011';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261210162011';
+import { videoOf, isLive } from './videos.js?v=20261210162011';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261210162011';
+import { checkLicense, normKey } from './license.js?v=20261210162011';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261210162011';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261210162011';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -418,6 +418,7 @@ function home() {
         </a>`;
       }).join('')}
     </div>
+    ${lang() !== 'ar' ? `<p class="note">${esc(t('content.arabicNote'))}</p>` : ''}
     <p class="note">${esc(t('home.fieldsNote', { fields: rest.map((s) => s.title).join(' · ') }))}</p>
   </section>
   <section class="block">
@@ -459,6 +460,7 @@ function sectionPage(id) {
   </section>
   ${seriesOf(id).length ? `<section class="block">
     <h2>${esc(t('section.courses'))}</h2>
+    ${lang() !== 'ar' ? `<p class="note">${esc(t('content.arabicNote'))}</p>` : ''}
     <div class="list">
       ${seriesOf(id).map((s) => `<a class="course" href="#/c/${s.id}">
         <span class="course-title">${esc(s.title)}</span>
