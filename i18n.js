@@ -87,6 +87,7 @@ const DICT = {
         'dev.nameHonorific': 'المهندس هاني وليد اسكندر',
         'dev.nameShort': 'هاني إسكندر',
         'content.arabicNote': 'الكورسات بتتشرح بالعربي، وعناوين الكورسات والحلقات بتفضل بشكلها الأصلي.',
+        'meta.description': 'كورسات Golden Union Group: حلقات فيديو بشابترات وتوقيتات في البرمجة والأمن السيبراني والشبكات والتصميم والتسويق، ومكتبة كتب الشركة. أسعار بعملة بلدك.',
         'cert.issued': 'تاريخ الإصدار: {date}',
         'cert.verifyAt': 'للتحقق: {url}',
         'cert.print': 'طباعة / حفظ PDF',
@@ -623,6 +624,7 @@ const DICT = {
         'dev.nameHonorific': 'Eng. Hany Walid Iskander',
         'dev.nameShort': 'Hany Iskander',
         'content.arabicNote': 'The courses are taught in Arabic. Course and episode titles are kept in their original Arabic form.',
+        'meta.description': 'Golden Union Group courses: video episodes with chapters and timestamps in programming, cybersecurity, networks, design and marketing, plus the company book library. Prices in your country\'s currency.',
         'cert.issued': 'Issued: {date}',
         'cert.verifyAt': 'Verify: {url}',
         'cert.print': 'Print / save PDF',
@@ -1159,6 +1161,7 @@ const DICT = {
         'dev.nameHonorific': 'Ing. Hany Walid Iskander',
         'dev.nameShort': 'Hany Iskander',
         'content.arabicNote': 'Les cours sont enseignés en arabe. Les titres des cours et des épisodes sont gardés dans leur forme arabe d\'origine.',
+        'meta.description': 'Les cours de Golden Union Group : des épisodes vidéo avec chapitres et minutages en programmation, cybersécurité, réseaux, design et marketing, plus la bibliothèque de livres de l\'entreprise. Prix dans la devise de votre pays.',
         'cert.issued': 'Délivré le : {date}',
         'cert.verifyAt': 'Vérification : {url}',
         'cert.print': 'Imprimer / enregistrer en PDF',
@@ -1695,6 +1698,7 @@ const DICT = {
         'dev.nameHonorific': 'Ing. Hany Walid Iskander',
         'dev.nameShort': 'Hany Iskander',
         'content.arabicNote': 'I corsi sono tenuti in arabo. I titoli dei corsi e degli episodi restano nella loro forma araba originale.',
+        'meta.description': 'I corsi di Golden Union Group: episodi video con capitoli e minuti su programmazione, cybersecurity, reti, design e marketing, più la libreria dei libri aziendali. Prezzi nella valuta del tuo paese.',
         'cert.issued': 'Rilasciato il: {date}',
         'cert.verifyAt': 'Verifica: {url}',
         'cert.print': 'Stampa / salva PDF',
@@ -2201,6 +2205,9 @@ export function applyLang() {
     });
     const sel = document.getElementById('langSel');
     if (sel) sel.value = code;
+    // وصف الصفحة بيتبع لغة الواجهة، عشان أي لينك بيتشير بلغة يطلع بوصف بنفس اللغة.
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', t('meta.description'));
 }
 
 // ---------- العدّ والجمع ----------

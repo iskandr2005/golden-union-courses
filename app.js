@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261210162011';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261210162011';
-import { lessonContent, contentReady } from './content/index.js?v=20261210162011';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261210162011';
-import { countries, countryByCode } from './countries.js?v=20261210162011';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261210162011';
-import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261210162011';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261210162011';
-import { videoOf, isLive } from './videos.js?v=20261210162011';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261210162011';
-import { checkLicense, normKey } from './license.js?v=20261210162011';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261210162011';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261210162011';
+import { courses, sections, stagesOf } from './catalog.js?v=20261210162512';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261210162512';
+import { lessonContent, contentReady } from './content/index.js?v=20261210162512';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261210162512';
+import { countries, countryByCode } from './countries.js?v=20261210162512';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261210162512';
+import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261210162512';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261210162512';
+import { videoOf, isLive } from './videos.js?v=20261210162512';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261210162512';
+import { checkLicense, normKey } from './license.js?v=20261210162512';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261210162512';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261210162512';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {

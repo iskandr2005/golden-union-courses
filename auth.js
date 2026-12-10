@@ -3,8 +3,8 @@
 // إن التقدم يتبع المتعلم على أي جهاز تاني. عشان كده Firebase مش بيتحمّل غير لما
 // حد يفتح شاشة الحساب - يعني فتح التطبيق أوفلاين مش محتاج نت.
 
-import { firebaseConfig } from './firebase-config.js?v=20261210162011';
-import { lang } from './i18n.js?v=20261210162011';
+import { firebaseConfig } from './firebase-config.js?v=20261210162512';
+import { lang } from './i18n.js?v=20261210162512';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
 const PROG_PREFIX = 'gu.prog.';
