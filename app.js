@@ -237,13 +237,6 @@ let licPending = null;
 const licStored = () => store.get('gu.lic', null);
 const revokeInfo = () => store.get('gu.revoke', null);
 const maskKey = (k) => (k ? `${String(k).slice(0, 2)}••••${String(k).slice(-4)}` : '');
-const LOCK_AR = {
-    refunded: 'الكود اتعمله استرداد',
-    chargeback: 'الدفعة اترجعت من البنك',
-    disabled: 'الكود اتوقف',
-    invalid: 'الكود مش موجود عندنا'
-};
-
 function planUntil(stored) {
     const now = new Date();
     if (stored && stored.until && new Date(stored.until) > now) return stored.until;
@@ -449,7 +442,7 @@ function home() {
   </section>
   <section class="block">
     <h2>${esc(t('home.devH'))}</h2>
-    <p class="para">${esc(t('home.devBefore'))} <a class="inline" href="#/developer">هاني إسكندر</a>${esc(t('home.devAfter'))}</p>
+    <p class="para">${esc(t('home.devBefore'))} <a class="inline" href="#/developer">${esc(t('dev.nameShort'))}</a>${esc(t('home.devAfter'))}</p>
   </section>`;
 }
 
@@ -922,14 +915,14 @@ function developerPage() {
         : '';
     return `
   <section class="head">
-    <h1>المهندس هاني وليد اسكندر</h1>
+    <h1>${esc(t('dev.nameHonorific'))}</h1>
     <p class="fact">${esc(t('dev.role'))}</p>
     <p class="intro">${esc(t('dev.intro'))}</p>
   </section>
   <section class="block">
     <h2>${esc(t('dev.data'))}</h2>
     <dl class="facts">
-      <div><dt>${esc(t('dev.name'))}</dt><dd>هاني وليد اسكندر</dd></div>
+      <div><dt>${esc(t('dev.name'))}</dt><dd>${esc(t('dev.nameFull'))}</dd></div>
       <div><dt>${esc(t('dev.roleLabel'))}</dt><dd>${esc(t('dev.roleValue'))}</dd></div>
       <div><dt>${esc(t('course.field'))}</dt><dd>${esc(t('dev.fieldsValue'))}</dd></div>
       <div><dt>${esc(t('dev.supervision'))}</dt><dd>${esc(t('dev.supervisionValue'))}</dd></div>
@@ -1498,8 +1491,8 @@ function shuffle(list) {
     return b;
 }
 
-const AXIS_AR = { basics: 'الأساسيات', logic: 'المنطق', page: 'الصفحة', data: 'البيانات', states: 'الحالات', tools: 'الأدوات', mixed: 'أسئلة مركّبة' };
-const axisLabel = (a) => AXIS_AR[a] || a;
+const AXIS_KEYS = { basics: 'axis.basics', logic: 'axis.logic', page: 'axis.page', data: 'axis.data', states: 'axis.states', tools: 'axis.tools', mixed: 'axis.mixed' };
+const axisLabel = (a) => (AXIS_KEYS[a] ? t(AXIS_KEYS[a]) : a);
 // البنوك بتكتب المحور «mixed» أو «مركّب»، والاتنين نفس الحاجة.
 const MIXED_AXES = ['mixed', 'مركّب'];
 const isMixed = (q) => MIXED_AXES.indexOf(q.axis) >= 0;
@@ -1679,7 +1672,7 @@ function certPage(code) {
     <p class="fact">${esc(t('cert.fact'))}</p>
   </section>
   <div id="certOut" data-code="${esc(code || '')}"></div>
-  <a class="back" href="#/verify/${esc(code || '')}">تحقق من الكود</a>`;
+  <a class="back" href="#/verify/${esc(code || '')}">${esc(t('cert.verifyLink'))}</a>`;
 }
 
 async function initVerify() {
@@ -1687,7 +1680,7 @@ async function initVerify() {
     if (!out) return;
     const code = out.dataset.code;
     if (!code) return;
-    out.innerHTML = '<p class="note">بنتحقق…</p>';
+    out.innerHTML = `<p class="note">${esc(t('verify.checking'))}</p>`;
     const r = await verifyCode(code);
     out.innerHTML = verifyResultHtml(r, code);
 }
@@ -1696,27 +1689,27 @@ async function initCert() {
     const out = document.getElementById('certOut');
     if (!out) return;
     const code = out.dataset.code;
-    out.innerHTML = '<p class="note">بنقرا سجل الشهادات…</p>';
+    out.innerHTML = `<p class="note">${esc(t('cert.reading'))}</p>`;
     const r = await verifyCode(code);
     if (!r.ok) { out.innerHTML = verifyResultHtml(r, code); return; }
     const e = r.entry;
     const s = sections.find((x) => x.id === e.field);
     const fieldTitle = s ? s.title : e.field;
-    const levelLabel = e.level === 'field' ? 'شهادة المجال كامل' : `مستوى ${levelName(e.level)}`;
+    const levelLabel = e.level === 'field' ? t('cert.fieldCertFull') : t('cert.levelOf', { level: levelName(e.level) });
     out.innerHTML = `
     <div class="certcard" id="certCard">
       <div class="certhead"><span class="certmark">GU</span><span class="certissuer">Golden Union Group</span></div>
-      <p class="certkind">شهادة إتمام</p>
+      <p class="certkind">${esc(t('cert.kind'))}</p>
       <p class="certname">${esc(e.name)}</p>
-      <p class="certfor">أتمّ ${esc(levelLabel)} في مسار</p>
-      <p class="certtrack">${esc(fieldTitle)}: من الصفر للاحتراف</p>
-      <p class="certdate">تاريخ الإصدار: ${esc(fmtDate(e.issued))}</p>
+      <p class="certfor">${esc(t('cert.forLevel', { level: levelLabel }))}</p>
+      <p class="certtrack">${esc(t('cert.track', { field: fieldTitle }))}</p>
+      <p class="certdate">${esc(t('cert.issued', { date: fmtDate(e.issued) }))}</p>
       <div class="certfoot">
         <span class="certcode">${esc(codeLabel(e.code))}</span>
-        <span class="certurl">للتحقق: ${esc(location.origin + location.pathname)}#/verify/${esc(codeLabel(e.code))}</span>
+        <span class="certurl">${esc(t('cert.verifyAt', { url: location.origin + location.pathname + '#/verify/' + codeLabel(e.code) }))}</span>
       </div>
     </div>
-    <div class="actions"><button class="btn" type="button" data-print>طباعة / حفظ PDF</button><a class="btn" href="#/verify/${esc(codeLabel(e.code))}">صفحة التحقق</a></div>`;
+    <div class="actions"><button class="btn" type="button" data-print>${esc(t('cert.print'))}</button><a class="btn" href="#/verify/${esc(codeLabel(e.code))}">${esc(t('cert.verifyPage'))}</a></div>`;
 }
 
 function verifyResultHtml(r, code) {
@@ -1724,34 +1717,37 @@ function verifyResultHtml(r, code) {
         const e = r.entry;
         const s = sections.find((x) => x.id === e.field);
         return `<div class="verifycard ok">
-        <p class="vtitle">شهادة صحيحة</p>
+        <p class="vtitle">${esc(t('verify.valid'))}</p>
         <dl class="facts">
-          <div><dt>الاسم</dt><dd>${esc(e.name)}</dd></div>
+          <div><dt>${esc(t('verify.name'))}</dt><dd>${esc(e.name)}</dd></div>
           <div><dt>${esc(t('course.field'))}</dt><dd>${esc(s ? s.title : e.field)}</dd></div>
-          <div><dt>${esc(t('course.level'))}</dt><dd>${esc(e.level === 'field' ? 'المجال كامل' : levelName(e.level))}</dd></div>
-          <div><dt>تاريخ الإصدار</dt><dd>${esc(fmtDate(e.issued))}</dd></div>
-          <div><dt>الكود</dt><dd>${esc(codeLabel(e.code))}</dd></div>
+          <div><dt>${esc(t('course.level'))}</dt><dd>${esc(e.level === 'field' ? t('cert.fieldFull') : levelName(e.level))}</dd></div>
+          <div><dt>${esc(t('verify.issued'))}</dt><dd>${esc(fmtDate(e.issued))}</dd></div>
+          <div><dt>${esc(t('verify.code'))}</dt><dd>${esc(codeLabel(e.code))}</dd></div>
         </dl>
-        <div class="actions"><a class="btn primary" href="#/cert/${esc(codeLabel(e.code))}">شوف الشهادة</a></div>
+        <div class="actions"><a class="btn primary" href="#/cert/${esc(codeLabel(e.code))}">${esc(t('verify.view'))}</a></div>
       </div>`;
     }
     const msg = {
-        missing: ['مفيش شهادة بالكود ده', 'الكود مش موجود في سجل الشهادات الرسمي. اتأكد من الكود، ولو الكود صح يبقى الشهادة مش صادرة مننا.'],
-        revoked: ['الشهادة دي ملغية', 'الكود موجود في السجل بس حالته ملغية.'],
-        tampered: ['السجل فيه مشكلة', 'سلسلة السجل مش مظبوطة، فالتحقق متوقف لحد ما نراجع السجل.'],
-        net: ['مش قادرين نتحقق دلوقتي', 'تعذر الوصول لسجل الشهادات. جرّب تاني بعد شوية.']
-    }[r.reason] || ['مش قادرين نتحقق', 'حصل خطأ غير متوقع.'];
-    return `<div class="verifycard ${r.reason === 'net' ? '' : 'bad'}"><p class="vtitle">${msg[0]}</p><p class="para">${msg[1]}</p></div>`;
+        missing: ['verify.missingTitle', 'verify.missingBody'],
+        revoked: ['verify.revokedTitle', 'verify.revokedBody'],
+        tampered: ['verify.tamperedTitle', 'verify.tamperedBody'],
+        net: ['verify.netTitle', 'verify.netBody']
+    }[r.reason] || ['verify.errTitle', 'verify.errBody'];
+    const msgTitle = t(msg[0]);
+    const msgBody = t(msg[1]);
+    return `<div class="verifycard ${r.reason === 'net' ? '' : 'bad'}"><p class="vtitle">${esc(msgTitle)}</p><p class="para">${esc(msgBody)}</p></div>`;
 }
 
-const LIC_MSG = {
-    refunded: 'الكود ده ملغي: اتعمله استرداد، والاشتراك بيتقفل مع الاسترداد. لو ده مش صح كلّمنا على واتساب.',
-    chargeback: 'الدفعة دي اترجعت من البنك، فالاشتراك بيتقفل. لو ده مش صح كلّمنا على واتساب.',
-    disabled: 'الكود ده اتوقف من عندنا. كلّمنا على واتساب ونشوف إيه اللي حصل.',
-    invalid: 'الكود مش موجود عندنا أو مكتوب غلط. اتأكد إنك كتبته كامل زي ما وصلك في رسالة الشراء.',
-    retry: 'مش قادرين نتأكد من الكود دلوقتي، يمكن النت وقع. الاشتراك اللي على الجهاز شغال زي ما هو، وهنحاول تاني لوحده كل ما تفتح التطبيق.',
-    unconfigured: 'التفعيل الذاتي بالكود لسه بيتجهز. ابعته لنا على واتساب من تحت وهنفعّله لك على طول.'
-};
+// رسائل التفعيل بتتقرا من القاموس وقت العرض، عشان تتبع لغة الواجهة الحالية.
+const licMsg = () => ({
+    refunded: t('lic.refunded'),
+    chargeback: t('lic.chargeback'),
+    disabled: t('lic.disabled'),
+    invalid: t('lic.invalid'),
+    retry: t('lic.retry'),
+    unconfigured: t('lic.unconfigured')
+});
 
 async function handleLicenseSubmit(form) {
     const box = document.getElementById('licState');
@@ -1765,19 +1761,20 @@ async function handleLicenseSubmit(form) {
     const input = form.querySelector('input[name=key]');
     const btn = form.querySelector('button[type=submit]');
     const key = normKey(input.value);
-    if (!key) { show('bad', 'اكتب الكود الأول.'); return; }
-    show('', 'بنتأكد من الكود…');
+    if (!key) { show('bad', t('lic.enterCode')); return; }
+    show('', t('lic.checking'));
     if (btn) btn.disabled = true;
     const res = await checkLicense(key);
     if (btn) btn.disabled = false;
     const state = applyLicense(key, res);
     if (state === 'valid') {
         const p = planState();
-        show('good', `تمام، الاشتراك اتفعّل${p ? ` (${planLabel(p)} حتى ${new Date(p.until).toLocaleDateString('ar-EG')})` : ''}. الدروس اتفتحت على الجهاز ده.`);
+        show('good', t('lic.ok', { extra: p ? t('lic.okUntil', { plan: planLabel(p), date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }) : '' }));
         setTimeout(render, 1200);
         return;
     }
-    show('bad', LIC_MSG[state] || LIC_MSG.retry);
+    const msgs = licMsg();
+    show('bad', msgs[state] || msgs.retry);
     // بعد القفل بنعيد رسم الصفحة عشان بلوك «اشتراكك شغال» مايفضلش ظاهر وهو مش شغال.
     if (state === 'refunded' || state === 'chargeback' || state === 'disabled' || (state === 'invalid' && revokeInfo())) render();
 }
