@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261211144525';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261211144525';
-import { lessonContent, contentReady } from './content/index.js?v=20261211144525';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261211144525';
-import { countries, countryByCode } from './countries.js?v=20261211144525';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261211144525';
-import { series, seriesById, seriesOf, epSeconds, chapterCount, allEpisodes, allChapters } from './series.js?v=20261211144525';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261211144525';
-import { videoOf, isLive } from './videos.js?v=20261211144525';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261211144525';
-import { checkLicense, normKey } from './license.js?v=20261211144525';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261211144525';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261211144525';
+import { courses, sections, stagesOf } from './catalog.js?v=20261211144922';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261211144922';
+import { lessonContent, contentReady } from './content/index.js?v=20261211144922';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261211144922';
+import { countries, countryByCode } from './countries.js?v=20261211144922';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261211144922';
+import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261211144922';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261211144922';
+import { videoOf, isLive } from './videos.js?v=20261211144922';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261211144922';
+import { checkLicense, normKey } from './license.js?v=20261211144922';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261211144922';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261211144922';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -385,7 +385,7 @@ function home() {
   ${planBanner()}
   <section class="block">
     <h2>${esc(t('home.startH'))}</h2>
-    <p class="para">${esc(t('home.startP', { courses: count(series.length, COURSE_WORD), episodes: count(eps, EP_WORD), chapters: count(allChapters(), CHAP_WORD) }))}</p>
+    <p class="para">${esc(t('home.startP', { courses: count(series.length, COURSE_WORD), episodes: count(eps, EP_WORD) }))}</p>
     <div class="actions">
       <a class="btn primary" href="#/s/dev">${esc(t('home.startDev'))}</a>
       <a class="btn" href="#/store">${esc(t('home.startBooks'))}</a>
@@ -464,7 +464,7 @@ function sectionPage(id) {
     <div class="list">
       ${seriesOf(id).map((s) => `<a class="course" href="#/c/${s.id}">
         <span class="course-title">${esc(s.title)}</span>
-        <span class="course-meta"><span class="tag">${count(s.episodes.length, EP_WORD)}</span><span>${esc(fmtDur(epSeconds(s)))}</span><span class="tag ready">${count(chapterCount(s), CHAP_WORD)}</span><span class="tag free">${esc(t('section.firstFree'))}</span></span>
+        <span class="course-meta"><span class="tag">${count(s.episodes.length, EP_WORD)}</span><span>${esc(fmtDur(epSeconds(s)))}</span><span class="tag free">${esc(t('section.firstFree'))}</span></span>
         <span class="course-summary">${esc(s.blurb)}</span>
       </a>`).join('')}
     </div>
@@ -1119,7 +1119,7 @@ function seriesPage(id) {
     return `
   <section class="head">
     <h1>${esc(s.title)}</h1>
-    <p class="fact">${count(s.episodes.length, EP_WORD)} · ${esc(fmtDur(epSeconds(s)))} · ${count(chapterCount(s), CHAP_WORD)}</p>
+    <p class="fact">${count(s.episodes.length, EP_WORD)} · ${esc(fmtDur(epSeconds(s)))}</p>
     <p class="intro">${esc(s.blurb)}</p>
   </section>
   ${planBanner()}
