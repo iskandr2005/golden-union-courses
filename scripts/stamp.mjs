@@ -33,14 +33,16 @@ for (const f of files) {
 for (const html of ['index.html', 'admin/index.html']) {
     if (!fs.existsSync(html)) continue;
     const src = fs.readFileSync(html, 'utf8');
-    const out = src.replace(/(<script[^>]*\bsrc=["'])(\.[^"']*?\.js)(\?v=[^"']*)?(["'])/g, (m, a, p, q, b) => a + p + V + b);
+    const out = src
+        .replace(/(<script[^>]*\bsrc=["'])(\.[^"']*?\.js)(\?v=[^"']*)?(["'])/g, (m, a, p, q, b) => a + p + V + b)
+        .replace(/(<link[^>]*\bhref=["'])(\.[^"']*?\.css)(\?v=[^"']*)?(["'])/g, (m, a, p, q, b) => a + p + V + b);
     if (out !== src) { fs.writeFileSync(html, out); touched++; }
 }
 
 const swSrc = fs.readFileSync('sw.js', 'utf8');
 const swOut = swSrc
     .replace(/const CACHE = '[^']*';/, `const CACHE = 'gu-courses-${stamp}';`)
-    .replace(/(\s+')(\.\/[^']*?\.js)(\?v=[^']*)?(',)/g, (m, a, p, q, b) => a + p + V + b);
+    .replace(/(\s+')(\.\/[^']*?\.(?:js|css))(\?v=[^']*)?(',)/g, (m, a, p, q, b) => a + p + V + b);
 if (swOut !== swSrc) { fs.writeFileSync('sw.js', swOut); touched++; }
 
 console.log(`stamp ${stamp}: ${touched} ملف اتحدّث من ${files.length + 3}`);
