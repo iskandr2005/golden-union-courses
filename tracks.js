@@ -1,5 +1,5 @@
 // مسارات «من الصفر للاحتراف»: تجميع المستويات وأدوات الحساب.
-import { LEVELS, fieldMeta, loadTrack, loadBank, getBank, trackLevels, isLoaded } from './premium/index.js?v=20261211092146';
+import { LEVELS, fieldMeta, loadTrack, loadBank, getBank, trackLevels, isLoaded } from './premium/index.js?v=20261211144321';
 
 export { LEVELS, fieldMeta, loadTrack, loadBank, getBank, isLoaded };
 export const levelName = (id) => (LEVELS.find((l) => l.id === id) || {}).name || id;

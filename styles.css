@@ -69,7 +69,13 @@ main {
 
 /* Head */
 .head { padding: 22px 0 8px; }
-.head h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -0.01em; }
+.head h1 {
+  margin: 0 0 6px; font-size: 26px; line-height: 1.45; font-weight: 600; letter-spacing: -0.01em;
+  /* خط صريح مع بدائل عربية حقيقية: لو الخط اتأخر أو اتستبدل على جهاز، ارتفاع السطر
+     ثابت فالعنوان ما ينزلش على الكارت اللي تحته. */
+  font-family: 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', 'SF Arabic', 'Geeza Pro', Tahoma, 'Segoe UI', system-ui, sans-serif;
+  overflow-wrap: break-word; padding-bottom: 2px;
+}
 .fact { margin: 0 0 10px; color: var(--teal); font-size: 13px; font-weight: 600; }
 .intro { margin: 0; color: var(--ink2); font-size: 15px; line-height: 1.8; }
 
