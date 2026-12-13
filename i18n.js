@@ -2231,6 +2231,25 @@ export function setLang(code) {
     return code;
 }
 
+// المستخدم اختار لغة بنفسه؟ لو أيوه منغيّرهاش عليه.
+export function langChosen() {
+    try { return localStorage.getItem('gu.lang.explicit') === '1'; } catch (e) { return false; }
+}
+
+export function chooseLang(code) {
+    try { localStorage.setItem('gu.lang.explicit', '1'); } catch (e) { /* التخزين مقفول */ }
+    return setLang(code);
+}
+
+// مصر والخليج بيبدأوا عربي، وباقي الأسواق بيفضلوا على لغتهم.
+export function setLangForCountry(country) {
+    if (langChosen()) return lang();
+    const arabic = ['EG', 'SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'JO', 'SD', 'YE', 'IQ', 'LY', 'MA', 'TN', 'DZ'];
+    const want = arabic.indexOf(String(country || '').toUpperCase()) >= 0 ? 'ar' : lang();
+    if (want !== lang()) return setLang(want);
+    return lang();
+}
+
 // بيطبّق اللغة على الصفحة: اتجاه، لغة، والعناصر اللي عندها data-i18n.
 export function applyLang() {
     const code = lang();
