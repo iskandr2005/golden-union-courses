@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261214000000';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261214000000';
-import { lessonContent, contentReady } from './content/index.js?v=20261214000000';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261214000000';
-import { countries, countryByCode } from './countries.js?v=20261214000000';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261214000000';
-import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261214000000';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261214000000';
-import { videoOf, isLive } from './videos.js?v=20261214000000';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261214000000';
-import { checkLicense, normKey } from './license.js?v=20261214000000';
-import { applyLang, setLang, chooseLang, setLangForCountry, lang, t, plural } from './i18n.js?v=20261214000000';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261214000000';
+import { courses, sections, stagesOf } from './catalog.js?v=20261214004500';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261214004500';
+import { lessonContent, contentReady } from './content/index.js?v=20261214004500';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261214004500';
+import { countries, countryByCode } from './countries.js?v=20261214004500';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261214004500';
+import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261214004500';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261214004500';
+import { videoOf, isLive } from './videos.js?v=20261214004500';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261214004500';
+import { checkLicense, normKey } from './license.js?v=20261214004500';
+import { applyLang, setLang, chooseLang, setLangForCountry, lang, t, plural } from './i18n.js?v=20261214004500';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261214004500';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -148,7 +148,7 @@ const withTimeout = (p, ms) => Promise.race([
 const isTimeout = (e) => String((e && e.message) || '').indexOf('timeout') === 0;
 
 const PREMIUM_LESSONS = { 'w-web:1': 'WEB-PREM-L1-U2-01' };
-const LESSON_FN = 'https://hczivoldoudojeybnnxr.supabase.co/functions/v1/lesson-url';
+const LESSON_FN = 'https://uyojexqlnzcbxyognvav.supabase.co/functions/v1/lesson-url';
 const premiumKeyFor = (courseId, index) => PREMIUM_LESSONS[`${courseId}:${index}`] || null;
 
 function priceLine(amount) {
