@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261213235600';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261213235600';
-import { lessonContent, contentReady } from './content/index.js?v=20261213235600';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261213235600';
-import { countries, countryByCode } from './countries.js?v=20261213235600';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261213235600';
-import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261213235600';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261213235600';
-import { videoOf, isLive } from './videos.js?v=20261213235600';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261213235600';
-import { checkLicense, normKey } from './license.js?v=20261213235600';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261213235600';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261213235600';
+import { courses, sections, stagesOf } from './catalog.js?v=20261213235800';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261213235800';
+import { lessonContent, contentReady } from './content/index.js?v=20261213235800';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261213235800';
+import { countries, countryByCode } from './countries.js?v=20261213235800';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261213235800';
+import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261213235800';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261213235800';
+import { videoOf, isLive } from './videos.js?v=20261213235800';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261213235800';
+import { checkLicense, normKey } from './license.js?v=20261213235800';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261213235800';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261213235800';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -744,7 +744,6 @@ function unlockPage() {
   ${p ? `<div class="planstate">
     <p class="planstate-title">${esc(t('unlock.activeTitle', { plan: planLabel(p) }))}</p>
     <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}${lic && lic.key ? esc(t('unlock.codeIs', { key: maskKey(lic.key) })) : ''}.</p>
-    <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   ${rev && !p ? `<div class="banner bad"><span>${esc(t('plan.lastTry', { reason: lockReason(rev.reason) }))}</span></div>` : ''}
   <form class="codeform" data-redeemform>
@@ -776,7 +775,6 @@ function plansPage() {
   ${p ? `<div class="planstate">
     <p class="planstate-title">${esc(t('plans.current', { plan: planLabel(p) }))}</p>
     <p class="para">${esc(t('unlock.until', { date: new Date(p.until).toLocaleDateString(LOCALES[lang()] || 'ar-EG') }))}.</p>
-    <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   ${pricesHidden() ? `<div class="player-state soon">
     <p class="ps-title">${esc(t('plans.gateTitle'))}</p>
