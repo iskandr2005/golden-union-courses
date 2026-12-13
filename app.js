@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261213231000';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261213231000';
-import { lessonContent, contentReady } from './content/index.js?v=20261213231000';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261213231000';
-import { countries, countryByCode } from './countries.js?v=20261213231000';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261213231000';
-import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261213231000';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261213231000';
-import { videoOf, isLive } from './videos.js?v=20261213231000';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261213231000';
-import { checkLicense, normKey } from './license.js?v=20261213231000';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261213231000';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261213231000';
+import { courses, sections, stagesOf } from './catalog.js?v=20261213231500';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261213231500';
+import { lessonContent, contentReady } from './content/index.js?v=20261213231500';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261213231500';
+import { countries, countryByCode } from './countries.js?v=20261213231500';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261213231500';
+import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261213231500';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261213231500';
+import { videoOf, isLive } from './videos.js?v=20261213231500';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261213231500';
+import { checkLicense, normKey } from './license.js?v=20261213231500';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261213231500';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261213231500';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -747,11 +747,8 @@ function unlockPage() {
     <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   ${rev && !p ? `<div class="banner bad"><span>${esc(t('plan.lastTry', { reason: lockReason(rev.reason) }))}</span></div>` : ''}
-  <form class="codeform" data-redeemform>
-    <input type="text" name="code" placeholder="${esc(t('redeem.ph'))}" autocomplete="off" spellcheck="false" dir="ltr" maxlength="40">
-    <button class="btn primary" type="submit">${esc(t('redeem.btn'))}</button>
-  </form>
-  <p class="code-result" hidden></p>
+  <!-- صندوق الكود مخفي لحد ما قواعد Firestore الجديدة تتنشر: صندوق بيرفض كل كود أسوأ من مفيش صندوق. -->
+  <p class="note">${esc(t('unlock.note'))}</p>
   <section class="block">
     <h2>${esc(t('unlock.trouble'))}</h2>
     <p class="para">${esc(t('unlock.troubleBody'))}</p>
