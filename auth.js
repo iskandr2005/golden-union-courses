@@ -3,8 +3,8 @@
 // إن التقدم يتبع المتعلم على أي جهاز تاني. عشان كده Firebase مش بيتحمّل غير لما
 // حد يفتح شاشة الحساب - يعني فتح التطبيق أوفلاين مش محتاج نت.
 
-import { firebaseConfig } from './firebase-config.js?v=20261211144922';
-import { lang } from './i18n.js?v=20261211144922';
+import { firebaseConfig } from './firebase-config.js?v=20261213231000';
+import { lang } from './i18n.js?v=20261213231000';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
 const PROG_PREFIX = 'gu.prog.';
@@ -262,6 +262,36 @@ export async function accountClaims() {
         const r = await u.getIdTokenResult();
         return r && r.claims ? r.claims : null;
     } catch (e) { return null; }
+}
+
+// كود الشراء: بنقفل الكود وبنحط premium_until في نفس الدفعة، والقواعد على السيرفر
+// هي اللي بتتحقق إن الكود للحساب ده، مستعملش، والصلاحية مساوية لمدته.
+export async function redeemCode(rawCode) {
+    await initAuth();
+    const u = authRef.currentUser;
+    if (!u) return { ok: false, error: 'no_user' };
+    const code = String(rawCode || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 8 || code.length > 40) return { ok: false, error: 'bad_code_format' };
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+    const hash = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const mod = await import(`${SDK}firebase-firestore.js`);
+    const codeRef = mod.doc(dbRef, 'codes', hash);
+    let snap = null;
+    try { snap = await mod.getDoc(codeRef); } catch (e) { return { ok: false, error: 'code_not_found' }; }
+    if (!snap || !snap.exists()) return { ok: false, error: 'code_not_found' };
+    const data = snap.data() || {};
+    if (data.used) return { ok: false, error: 'code_used' };
+    if (data.uid && data.uid !== u.uid) return { ok: false, error: 'code_other_account' };
+    if (data.expiresAt && new Date(data.expiresAt.toDate ? data.expiresAt.toDate() : data.expiresAt).getTime() < Date.now()) {
+        return { ok: false, error: 'code_expired' };
+    }
+    const days = Number(data.days || 365);
+    const until = new Date(Date.now() + days * 86400000);
+    const batch = mod.writeBatch(dbRef);
+    batch.update(mod.doc(dbRef, 'users', u.uid), { premium_until: until, lastCodeId: hash });
+    batch.update(codeRef, { used: true, usedAt: mod.serverTimestamp(), usedBy: u.uid });
+    try { await batch.commit(); } catch (e) { return { ok: false, error: 'refused' }; }
+    return { ok: true, until };
 }
 
 export async function loadProfile(uid) {

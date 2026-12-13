@@ -2,7 +2,8 @@ rules_version = '2';
 
 // قواعد Firestore لمشروع golden-union-courses.
 // البوابة: الحساب لازم يكون معاه بلد محفوظ، والقواعد بترفض أي كتابة من غير بلد.
-// ده اللي بيخلي البوابة حقيقية، مش مجرد شاشة في الواجهة.
+// الصلاحية (premium_until) مابتتكتبش من المتصفح على المزاج: لازم كود شراء موجود،
+// للحساب ده، مستعملش، والصلاحية مساوية لمدته. كل ده بيتحقق على السيرفر.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -21,13 +22,32 @@ service cloud.firestore {
 
     function profileFields() {
       return ['email', 'name', 'lang', 'createdAt', 'lastSeenAt',
-              'field', 'progress', 'plan', 'license', 'country', 'countrySetAt'];
+              'field', 'progress', 'plan', 'license', 'country', 'countrySetAt',
+              'premium_until', 'lastCodeId'];
     }
 
     function hasCountry() {
       return request.resource.data.keys().hasAny(['country'])
         && request.resource.data.country is string
         && request.resource.data.country.size() == 2;
+    }
+
+    function codePath(id) {
+      return /databases/$(database)/documents/codes/$(id);
+    }
+
+    // لو الطلب بيغيّر premium_until، لازم يكون معاه كود صالح بيتقفل في نفس الدفعة.
+    function premiumGrantOk(uid) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['premium_until'])
+        || (request.resource.data.lastCodeId is string
+            && request.resource.data.lastCodeId != resource.data.get('lastCodeId', '')
+            && getAfter(codePath(request.resource.data.lastCodeId)).data.uid == uid
+            && getAfter(codePath(request.resource.data.lastCodeId)).data.used == true
+            && request.resource.data.premium_until is timestamp
+            && request.resource.data.premium_until
+                 >= request.time + duration.value(getAfter(codePath(request.resource.data.lastCodeId)).data.days, 'd') - duration.value(1, 'h')
+            && request.resource.data.premium_until
+                 <= request.time + duration.value(getAfter(codePath(request.resource.data.lastCodeId)).data.days, 'd') + duration.value(1, 'h'));
     }
 
     match /users/{uid} {
@@ -47,7 +67,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(profileFields())
         && hasCountry()
         && (resource.data.get('country', '') == ''
-            || request.resource.data.country == resource.data.country);
+            || request.resource.data.country == resource.data.country)
+        && premiumGrantOk(uid);
 
       allow delete: if false;
 
@@ -62,6 +83,21 @@ service cloud.firestore {
           && request.resource.data.score <= 100;
         allow update, delete: if false;
       }
+    }
+
+    // أكواد الشراء: المستخدم بيقرا الكود بتاعه بس (بالـ hash)، وبيقفله مرة واحدة.
+    // الإنشاء والحذف من لوحة Firebase بس (مالك المشروع)، مفيش كتابة من المتصفح.
+    match /codes/{codeId} {
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
+      allow list: if false;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && resource.data.used == false
+        && request.resource.data.used == true
+        && request.resource.data.usedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedAt', 'usedBy'])
+        && (resource.data.get('expiresAt', null) == null || resource.data.expiresAt > request.time);
+      allow create, delete: if false;
     }
 
     match /{document=**} {

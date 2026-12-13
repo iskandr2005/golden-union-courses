@@ -1,16 +1,16 @@
-import { courses, sections, stagesOf } from './catalog.js?v=20261211144922';
-import { labs, labById, renderLab, initLab } from './labs.js?v=20261211144922';
-import { lessonContent, contentReady } from './content/index.js?v=20261211144922';
-import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261211144922';
-import { countries, countryByCode } from './countries.js?v=20261211144922';
-import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261211144922';
-import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261211144922';
-import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261211144922';
-import { videoOf, isLive } from './videos.js?v=20261211144922';
-import { verifyCode, codeLabel, normCode } from './certs.js?v=20261211144922';
-import { checkLicense, normKey } from './license.js?v=20261211144922';
-import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261211144922';
-import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims } from './auth.js?v=20261211144922';
+import { courses, sections, stagesOf } from './catalog.js?v=20261213231000';
+import { labs, labById, renderLab, initLab } from './labs.js?v=20261213231000';
+import { lessonContent, contentReady } from './content/index.js?v=20261213231000';
+import { plans, planById, markets, marketOf, resolveMarket, currencies, payment, checkoutNote } from './store-plans.js?v=20261213231000';
+import { countries, countryByCode } from './countries.js?v=20261213231000';
+import { books, bookById, booksOfField, bundle } from './store-books.js?v=20261213231000';
+import { series, seriesById, seriesOf, epSeconds, allEpisodes } from './series.js?v=20261213231000';
+import { trackOf, findUnit, trackTotals, passMarkOf, levelName, loadTrack, loadBank, getBank, isLoaded, fieldMeta } from './tracks.js?v=20261213231000';
+import { videoOf, isLive } from './videos.js?v=20261213231000';
+import { verifyCode, codeLabel, normCode } from './certs.js?v=20261213231000';
+import { checkLicense, normKey } from './license.js?v=20261213231000';
+import { applyLang, setLang, lang, t, plural } from './i18n.js?v=20261213231000';
+import { initAuth, restoreSession, signUp, signIn, signOutUser, resetPassword, resendVerify, syncProgress, user as currentUser, localProgress, progressSummary, pendingSync, loadProfile, saveCountry, idToken, accountClaims, redeemCode } from './auth.js?v=20261213231000';
 
 // روابط وجهات الاتصال: عدّل هنا بس.
 const siteLinks = {
@@ -110,7 +110,7 @@ function detectCountry() {
     return countryByCode(region) ? region : 'EG';
 }
 
-const state = { country: detectCountry(), q: '', claims: null };
+const state = { country: detectCountry(), q: '', claims: null, profile: null };
 
 // بلد الحساب هو المصدر الوحيد دلوقتي. وقت الدفع بيتحول لبلد وسيلة الدفع،
 // والقرار كله في resolveMarket مش متفرق على الصفحات.
@@ -212,13 +212,18 @@ function claimPlan() {
     return { tier: String(c.plan_tier || 'pro'), field: field === 'ALL' ? 'ALL' : field.toLowerCase(), until: new Date(until * 1000).toISOString() };
 }
 
+// الصلاحية بتيجي من مطالبات الحساب أو من ملف الحساب نفسه (كود اتحقق منه على السيرفر).
+function profilePlan() {
+    const prof = state.profile || null;
+    if (!prof || !prof.premium_until) return null;
+    const raw = prof.premium_until;
+    const ms = raw && typeof raw.toDate === 'function' ? raw.toDate().getTime() : new Date(raw).getTime();
+    if (!ms || isNaN(ms) || ms < Date.now()) return null;
+    return { tier: 'complete', field: 'ALL', until: new Date(ms).toISOString() };
+}
+
 function planState() {
-    const c = claimPlan();
-    if (c) return c;
-    const p = store.get('gu.plan', null);
-    if (!p || !p.until) return null;
-    if (new Date(p.until) < new Date()) return null;
-    return p;
+    return claimPlan() || profilePlan();
 }
 
 function planLabel(p) {
@@ -742,11 +747,11 @@ function unlockPage() {
     <button type="button" class="btn" data-unplan>${esc(t('unlock.remove'))}</button>
   </div>` : ''}
   ${rev && !p ? `<div class="banner bad"><span>${esc(t('plan.lastTry', { reason: lockReason(rev.reason) }))}</span></div>` : ''}
-  <form class="codeform" data-licenseform>
-    <input type="text" name="key" placeholder="${esc(t('unlock.ph'))}" autocomplete="off" spellcheck="false" dir="ltr">
-    <button class="btn primary" type="submit">${esc(t('unlock.activate'))}</button>
+  <form class="codeform" data-redeemform>
+    <input type="text" name="code" placeholder="${esc(t('redeem.ph'))}" autocomplete="off" spellcheck="false" dir="ltr" maxlength="40">
+    <button class="btn primary" type="submit">${esc(t('redeem.btn'))}</button>
   </form>
-  <p class="code-result${licPending ? ' ' + licPending.cls : ''}" id="licState"${licPending ? '' : ' hidden'}>${licPending ? esc(licPending.text) : ''}</p>
+  <p class="code-result" hidden></p>
   <section class="block">
     <h2>${esc(t('unlock.trouble'))}</h2>
     <p class="para">${esc(t('unlock.troubleBody'))}</p>
@@ -1982,10 +1987,10 @@ app.addEventListener('submit', (e) => {
         window.open(`https://wa.me/201133149420?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
         return;
     }
-    const licForm = e.target.closest('[data-licenseform]');
-    if (licForm) {
+    const redeemForm = e.target.closest('[data-redeemform]');
+    if (redeemForm) {
         e.preventDefault();
-        handleLicenseSubmit(licForm);
+        handleRedeem(redeemForm);
         return;
     }
 });
@@ -2098,6 +2103,7 @@ async function onGateSubmit(ev) {
             gate.country = country;
         } else {
             const prof = await withTimeout(readProfile(gate.user.uid), 20000);
+    state.profile = prof;
             if (!prof) { gate.busy = false; clearTimeout(slowTimer); gate.busyNote = ''; gate.err = t('auth.generic'); renderGate(); return; }
             gate.country = prof.country || null;
         }
@@ -2110,6 +2116,49 @@ async function onGateSubmit(ev) {
         gate.busy = false; clearTimeout(slowTimer); gate.busyNote = '';
         gate.err = isTimeout(e) ? t('auth.timeout') : t('auth.generic');
         renderGate();
+    }
+}
+
+// تفعيل الكود: بيتقفل ويتحط على الحساب في دفعة واحدة، والقواعد بتتحقق على السيرفر.
+async function handleRedeem(form) {
+    const result = form.parentElement.querySelector('.code-result');
+    const input = form.querySelector('input[name=code]');
+    const btn = form.querySelector('button[type=submit]');
+    const raw = ((input && input.value) || '').trim();
+    const show = (cls, text) => {
+        if (!result) return;
+        result.hidden = false;
+        result.className = 'code-result' + (cls ? ' ' + cls : '');
+        result.textContent = text;
+    };
+    if (raw.replace(/[^A-Za-z0-9]/g, '').length < 8) { show('bad', t('redeem.badFormat')); return; }
+    if (btn) btn.disabled = true;
+    show('', t('common.loading'));
+    try {
+        const res = await redeemCode(raw);
+        if (res.ok) {
+            const u = currentUser();
+            if (u) {
+                state.profile = await readProfile(u.uid);
+                try { state.claims = await accountClaims(true); } catch (e) { /* المطالبات مش شرط */ }
+            }
+            show('good', t('redeem.done'));
+            setTimeout(render, 900);
+            return;
+        }
+        const map = {
+            code_used: 'redeem.used',
+            code_other_account: 'redeem.otherAccount',
+            code_not_found: 'redeem.notFound',
+            code_expired: 'redeem.expired',
+            bad_code_format: 'redeem.badFormat',
+            no_user: 'redeem.signIn'
+        };
+        show('bad', t(map[res.error] || 'redeem.retry'));
+    } catch (e) {
+        show('bad', t('redeem.retry'));
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
@@ -2126,6 +2175,7 @@ async function bootGate() {
     gate.user = s.user;
     let prof = null;
     try { prof = await withTimeout(readProfile(s.user.uid), 20000); } catch (e) { prof = null; }
+    state.profile = prof;
     if (!prof) { gate.unknownProfile = true; render(); return; } // فشل قراءة مش "مفيش بلد"
     gate.country = prof.country || null;
     if (gate.country) {
