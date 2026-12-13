@@ -1,6 +1,6 @@
 // لوحة المستخدمين: صفحة منفصلة عن التطبيق.
 // الدخول بحساب Firebase بتاع المالك، والقراءة مسموحة في القواعد للتوكن اللي عليه claim الأدمن بس.
-import { firebaseConfig } from '../firebase-config.js?v=20261213231500';
+import { firebaseConfig } from '../firebase-config.js?v=20261213235600';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.5/';
 const msg = document.getElementById('msg');

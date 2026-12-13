@@ -1,9 +1,9 @@
-import { python } from './python.js?v=20261213231500';
-import { web } from './web.js?v=20261213231500';
-import { mobile } from './mobile.js?v=20261213231500';
-import { systems } from './systems.js?v=20261213231500';
-import { games } from './games.js?v=20261213231500';
-import { databases } from './databases.js?v=20261213231500';
+import { python } from './python.js?v=20261213235600';
+import { web } from './web.js?v=20261213235600';
+import { mobile } from './mobile.js?v=20261213235600';
+import { systems } from './systems.js?v=20261213235600';
+import { games } from './games.js?v=20261213235600';
+import { databases } from './databases.js?v=20261213235600';
 
 // محتوى الدروس: كورس id ← مصفوفة دروس كاملة.
 export const lessonContent = { 'w-python': python, 'w-web': web, 'w-mobile': mobile, 'w-systems': systems, 'w-games': games, 'w-databases': databases };
